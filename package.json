@@ -1,5 +1,5 @@
 {
-  "name": "festive-effects",
+  "name": "festive-screen-effects",
   "version": "0.1.0",
   "description": "Festive screen effects for React, Next.js, Vue, Angular, React Native and JavaScript, by Emmanuel Saleem.",
   "author": "Emmanuel Saleem",
@@ -126,8 +126,7 @@
     "build": "tsup && node scripts/copy-demo.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "set-links": "node scripts/links.mjs set",
-    "prepublishOnly": "node scripts/links.mjs check && npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
     "@angular/core": ">=16",

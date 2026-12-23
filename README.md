@@ -1,6 +1,6 @@
-# festive-effects, by Emmanuel Saleem
+# festive-screen-effects, by Emmanuel Saleem
 
-**festive-effects** by Emmanuel Saleem shows gentle screen effects, such as snow, lanterns, lamps and petals, automatically on Christian, Hindu, Jewish and Muslim event days. It works in React, Next.js, Vue, Angular, plain JavaScript and React Native.
+**festive-screen-effects** by Emmanuel Saleem shows gentle screen effects, such as snow, lanterns, lamps and petals, automatically on Christian, Hindu, Jewish and Muslim event days. It works in React, Next.js, Vue, Angular, plain JavaScript and React Native.
 
 - No runtime dependencies.
 - Never blocks clicks or typing.
@@ -25,13 +25,13 @@
 ## Install
 
 ```bash
-npm install festive-effects
+npm install festive-screen-effects
 ```
 
 ### React
 
 ```jsx
-import { FestiveEffects } from 'festive-effects/react';
+import { FestiveEffects } from 'festive-screen-effects/react';
 
 export default function App() {
   return (
@@ -48,7 +48,7 @@ export default function App() {
 Add it to `app/layout.tsx`, or to `pages/_app.tsx`. It is already a client component and renders nothing on the server.
 
 ```jsx
-import { FestiveEffects } from 'festive-effects/next';
+import { FestiveEffects } from 'festive-screen-effects/next';
 
 export default function RootLayout({ children }) {
   return (
@@ -68,7 +68,7 @@ A server component cannot pass functions, so put `<FestiveEffects onToggle={...}
 
 ```vue
 <script setup>
-import { FestiveEffects } from 'festive-effects/vue';
+import { FestiveEffects } from 'festive-screen-effects/vue';
 </script>
 
 <template>
@@ -81,7 +81,7 @@ import { FestiveEffects } from 'festive-effects/vue';
 
 ```ts
 // app.config.ts
-import { provideFestiveEffects } from 'festive-effects/angular';
+import { provideFestiveEffects } from 'festive-screen-effects/angular';
 
 export const appConfig = {
   providers: [provideFestiveEffects({ intensity: 0.8 })],
@@ -93,7 +93,7 @@ To control it from a component: `inject(FESTIVE_EFFECTS)?.turnOff()`. `FESTIVE_E
 ### Plain JavaScript
 
 ```js
-import { createFestiveEffects } from 'festive-effects';
+import { createFestiveEffects } from 'festive-screen-effects';
 
 const effects = createFestiveEffects({ intensity: 0.8 });
 ```
@@ -101,7 +101,7 @@ const effects = createFestiveEffects({ intensity: 0.8 });
 Or with one script tag and no build step:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/festive-effects" data-auto></script>
+<script src="https://cdn.jsdelivr.net/npm/festive-screen-effects" data-auto></script>
 ```
 
 Without `data-auto`, call `FestiveEffects.createFestiveEffects({ ... })` yourself.
@@ -111,7 +111,7 @@ Without `data-auto`, call `FestiveEffects.createFestiveEffects({ ... })` yoursel
 Put it last inside your root view.
 
 ```jsx
-import { FestiveEffects } from 'festive-effects/native';
+import { FestiveEffects } from 'festive-screen-effects/native';
 import { SvgXml } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -140,7 +140,7 @@ effects.turnOn();
 effects.isOn();
 ```
 
-In React, `useFestiveEffects(options)` returns a ref to the same controller. In React Native, import `turnOff` and `turnOn` from `festive-effects/native`.
+In React, `useFestiveEffects(options)` returns a ref to the same controller. In React Native, import `turnOff` and `turnOn` from `festive-screen-effects/native`.
 
 If you hide the button, please give visitors another way to turn effects off.
 
@@ -245,12 +245,10 @@ npm run build
 
 ## Publishing to npm
 
-1. Set your links: `npm run set-links -- <github-username> <https://your-portfolio>`. Publishing stops if you skip this.
-2. Check that the name is free: `npm view festive-effects`. A 404 error means it is. If it is taken, change `name` in `package.json`.
-3. Sign in: `npm login`.
-4. See what will be uploaded: `npm pack --dry-run`.
-5. Publish: `npm publish`. This runs the type check, tests and build first.
-6. For later releases, run `npm version patch` (or `minor`, `major`), then `npm publish`.
+1. Sign in: `npm login`.
+2. Raise the version: `npm version patch` (or `minor`, `major`).
+3. See what will be uploaded: `npm pack --dry-run`.
+4. Publish: `npm publish`. This runs the type check, tests and build first.
 
 For the demo page, push to GitHub, then open Settings, Pages, and choose the `master` branch and the `/docs` folder.
 
@@ -259,7 +257,6 @@ For the demo page, push to GitHub, then open Settings, Pages, and choose the `ma
 Created by **Emmanuel Saleem**.
 
 - [GitHub](https://github.com/es-77)
-- [Portfolio](https://YOUR_PORTFOLIO_URL)
 
 ## License
 
