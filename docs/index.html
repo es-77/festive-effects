@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>festive-effects demo, by Emmanuel Saleem</title>
+<meta name="description" content="Demo of festive-effects by Emmanuel Saleem: festive screen effects for React, Next.js, Vue, Angular, React Native and JavaScript.">
+<meta name="author" content="Emmanuel Saleem">
+<link rel="canonical" href="https://YOUR_GITHUB_USERNAME.github.io/festive-effects/">
+<style>
+:root{--bg:#0e1a24;--surface:#172735;--ink:#e8f0f3;--muted:#9fb3bd;--line:#2c4050;--accent:#7cc7cf;color-scheme:dark}
+:root[data-theme=light]{--bg:#eaf0f2;--surface:#fff;--ink:#17282f;--muted:#546971;--line:#cbd7db;--accent:#0f6674;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Avenir Next","Segoe UI",Ubuntu,"Helvetica Neue",sans-serif}
+main{position:relative;max-width:660px;margin:auto;padding:72px 24px 150px}h1{font-size:clamp(1.9rem,5vw,2.6rem);line-height:1.15;margin:0 0 10px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:28px 0}label{display:grid;gap:4px;font-size:.9rem;color:var(--muted)}
+select,input,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:9px;width:100%}
+textarea{display:block;min-height:110px;padding:18px 14px}pre{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;overflow-x:auto}
+a{color:var(--accent)}:focus-visible{outline:3px solid #d9803a;outline-offset:2px}footer{margin-top:40px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>festive-effects</h1>
+  <p>Festive screen effects by Emmanuel Saleem. Pick an event or a date to see what your visitors would see.</p>
+  <form>
+    <label>Event<select id="event"></select></label>
+    <label>Or a date<input type="date" id="date"></label>
+    <label>Page<select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+  </form>
+  <textarea id="note" aria-label="Test typing" placeholder="Type here. The effects never block it."></textarea>
+  <h2>Install</h2>
+  <pre><code>npm install festive-effects</code></pre>
+  <footer>Created by Emmanuel Saleem. <a href="https://github.com/YOUR_GITHUB_USERNAME/festive-effects">GitHub</a>, <a href="https://YOUR_PORTFOLIO_URL">portfolio</a></footer>
+</main>
+<script src="festive-effects.global.js"></script>
+<script>
+  const { createFestiveEffects, builtInEvents } = FestiveEffects, $ = (id) => document.getElementById(id);
+  const groups = { Winter: [{ id: 'winter', name: 'Winter snow' }] };
+  for (const e of builtInEvents) (groups[e.religion[0].toUpperCase() + e.religion.slice(1)] ||= []).push(e);
+  $('event').append(new Option('Automatic (by date)', ''));
+  for (const [name, list] of Object.entries(groups)) { const g = document.createElement('optgroup'); g.label = name; for (const e of list) g.append(new Option(e.name, e.id)); $('event').append(g); }
+  $('event').value = 'christmas';
+  const fx = createFestiveEffects({ event: 'christmas', snowPile: '#note' });
+  $('event').onchange = () => fx.update({ event: $('event').value, date: $('date').value || undefined });
+  $('date').onchange = () => { $('event').value = ''; fx.update({ event: '', date: $('date').value || undefined }); };
+  $('theme').onchange = () => { document.documentElement.dataset.theme = $('theme').value; };
+</script>
+</body>
+</html>

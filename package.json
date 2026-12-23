@@ -1,0 +1,178 @@
+{
+  "name": "festive-effects",
+  "version": "0.1.0",
+  "description": "Festive screen effects for React, Next.js, Vue, Angular, React Native and JavaScript, by Emmanuel Saleem.",
+  "author": "Emmanuel Saleem",
+  "license": "MIT",
+  "keywords": [
+    "emmanuel saleem",
+    "emmanuel-saleem",
+    "festival effects",
+    "holiday effects",
+    "snowfall",
+    "christmas",
+    "eid",
+    "diwali",
+    "hanukkah",
+    "react",
+    "nextjs",
+    "vue",
+    "angular",
+    "react-native"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_GITHUB_USERNAME/festive-effects.git"
+  },
+  "homepage": "https://YOUR_GITHUB_USERNAME.github.io/festive-effects/",
+  "bugs": "https://github.com/YOUR_GITHUB_USERNAME/festive-effects/issues",
+  "type": "module",
+  "sideEffects": [
+    "./dist/festive-effects.global.js"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/festive-effects.global.js",
+  "jsdelivr": "./dist/festive-effects.global.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "require": {
+        "types": "./dist/react.d.cts",
+        "default": "./dist/react.cjs"
+      }
+    },
+    "./next": {
+      "import": {
+        "types": "./dist/next.d.ts",
+        "default": "./dist/next.js"
+      },
+      "require": {
+        "types": "./dist/next.d.cts",
+        "default": "./dist/next.cjs"
+      }
+    },
+    "./vue": {
+      "import": {
+        "types": "./dist/vue.d.ts",
+        "default": "./dist/vue.js"
+      },
+      "require": {
+        "types": "./dist/vue.d.cts",
+        "default": "./dist/vue.cjs"
+      }
+    },
+    "./angular": {
+      "import": {
+        "types": "./dist/angular.d.ts",
+        "default": "./dist/angular.js"
+      },
+      "require": {
+        "types": "./dist/angular.d.cts",
+        "default": "./dist/angular.cjs"
+      }
+    },
+    "./native": {
+      "import": {
+        "types": "./dist/native.d.ts",
+        "default": "./dist/native.js"
+      },
+      "require": {
+        "types": "./dist/native.d.cts",
+        "default": "./dist/native.cjs"
+      }
+    },
+    "./global": "./dist/festive-effects.global.js",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "react": [
+        "./dist/react.d.ts"
+      ],
+      "next": [
+        "./dist/next.d.ts"
+      ],
+      "vue": [
+        "./dist/vue.d.ts"
+      ],
+      "angular": [
+        "./dist/angular.d.ts"
+      ],
+      "native": [
+        "./dist/native.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "native"
+  ],
+  "scripts": {
+    "build": "tsup && node scripts/copy-demo.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "set-links": "node scripts/links.mjs set",
+    "prepublishOnly": "node scripts/links.mjs check && npm run typecheck && npm test && npm run build"
+  },
+  "peerDependencies": {
+    "@angular/core": ">=16",
+    "react": ">=17",
+    "react-native": ">=0.70",
+    "vue": ">=3"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@angular/common": "^21.2.28",
+    "@angular/compiler": "^21.2.28",
+    "@angular/core": "^21.2.28",
+    "@angular/platform-browser": "^21.2.28",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-native": "^0.89.1",
+    "react-native-svg": "^15.16.2",
+    "react-native-web": "^0.22.0",
+    "rxjs": "^7.8.2",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48"
+  }
+}
