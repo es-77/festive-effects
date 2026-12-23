@@ -10,6 +10,18 @@
 
 [See the demo](https://YOUR_GITHUB_USERNAME.github.io/festive-effects/)
 
+![Christmas effect: falling snow, ornaments, fir trees and three snowmen standing on a text box](docs/images/christmas.png)
+
+## Pictures
+
+| Diwali | Eid al-Fitr |
+| --- | --- |
+| ![Diwali effect: a row of lit lamps and hanging marigolds](docs/images/diwali.png) | ![Eid al-Fitr effect: lanterns, crescents and falling stars](docs/images/eid-al-fitr.png) |
+| **Hanukkah** (one more candle each night) | **Holi** |
+| ![Hanukkah effect: a menorah with all candles lit](docs/images/hanukkah.png) | ![Holi effect: soft clouds of colour and bowls of coloured powder](docs/images/holi.png) |
+| **Easter** | **Good Friday** (solemn days stay quiet) |
+| ![Easter effect: painted eggs, a lily and falling petals](docs/images/easter.png) | ![Good Friday: a small banner and a single candle](docs/images/good-friday.png) |
+
 ## Install
 
 ```bash

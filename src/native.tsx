@@ -85,12 +85,8 @@ function Shape({ kind, size: s, color }: { kind: ParticleKind; size: number; col
     case 'petal': case 'leaf': case 'ember': return box(s * 1.4, s * 1.4, { borderTopLeftRadius: s * 1.4, borderBottomRightRadius: s * 1.4, borderTopRightRadius: s * 0.2, borderBottomLeftRadius: s * 0.2 });
     case 'paper': return box(s, s * 1.6);
     case 'drop': return box(1.5, s * 2, { borderRadius: 1 });
-    case 'sparkle': return (
-      <View style={{ width: s * 2, height: s * 2 }}>
-        <View style={{ position: 'absolute', left: s * 0.8, top: 0, width: s * 0.4, height: s * 2, borderRadius: s * 0.2, backgroundColor: color }} />
-        <View style={{ position: 'absolute', left: 0, top: s * 0.8, width: s * 2, height: s * 0.4, borderRadius: s * 0.2, backgroundColor: color }} />
-        <View style={{ position: 'absolute', left: s * 0.65, top: s * 0.65, width: s * 0.7, height: s * 0.7, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
-      </View>);
+    // A slim diamond. Crossed bars would look like a Christian cross on other faiths' days.
+    case 'sparkle': return box(s, s, { margin: s * 0.4, transform: [{ scaleX: 0.6 }, { rotate: '45deg' }] });
     case 'star': return (
       <View style={{ width: s * 1.2, height: s * 1.2 }}>
         <View style={{ position: 'absolute', width: s * 1.2, height: s * 1.2, backgroundColor: color }} />
