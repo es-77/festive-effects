@@ -8,7 +8,7 @@
 - Pauses in hidden tabs and respects reduced motion.
 - Original artwork using symbols only. Solemn days get a small banner and a very quiet effect.
 
-[See the demo](https://YOUR_GITHUB_USERNAME.github.io/festive-effects/)
+[See the demo](https://es-77.github.io/festive-effects/)
 
 ![Christmas effect: falling snow, ornaments, fir trees and three snowmen standing on a text box](docs/images/christmas.png)
 
@@ -252,13 +252,13 @@ npm run build
 5. Publish: `npm publish`. This runs the type check, tests and build first.
 6. For later releases, run `npm version patch` (or `minor`, `major`), then `npm publish`.
 
-For the demo page, push to GitHub, then open Settings, Pages, and choose the `main` branch and the `/docs` folder.
+For the demo page, push to GitHub, then open Settings, Pages, and choose the `master` branch and the `/docs` folder.
 
 ## Author
 
 Created by **Emmanuel Saleem**.
 
-- [GitHub](https://github.com/YOUR_GITHUB_USERNAME)
+- [GitHub](https://github.com/es-77)
 - [Portfolio](https://YOUR_PORTFOLIO_URL)
 
 ## License

@@ -22,10 +22,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/YOUR_GITHUB_USERNAME/festive-effects.git"
+    "url": "git+https://github.com/es-77/festive-effects.git"
   },
-  "homepage": "https://YOUR_GITHUB_USERNAME.github.io/festive-effects/",
-  "bugs": "https://github.com/YOUR_GITHUB_USERNAME/festive-effects/issues",
+  "homepage": "https://es-77.github.io/festive-effects/",
+  "bugs": "https://github.com/es-77/festive-effects/issues",
   "type": "module",
   "sideEffects": [
     "./dist/festive-effects.global.js"
