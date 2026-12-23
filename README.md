@@ -1,6 +1,6 @@
 # festive-screen-effects, by Emmanuel Saleem
 
-**festive-screen-effects** by Emmanuel Saleem shows gentle screen effects, such as snow, lanterns, lamps and petals, automatically on Christian, Hindu, Jewish and Muslim event days. It works in React, Next.js, Vue, Angular, plain JavaScript and React Native.
+**festive-screen-effects** by Emmanuel Saleem shows gentle screen effects, such as snow, lanterns, lamps and petals, automatically on Christian, Hindu, Jewish and Muslim event days and at New Year. It works in React, Next.js, Vue, Angular, plain JavaScript and React Native.
 
 - No runtime dependencies.
 - Never blocks clicks or typing.
@@ -12,7 +12,20 @@
 
 ![Christmas effect: falling snow, ornaments, fir trees and three snowmen standing on a text box](docs/images/christmas.png)
 
+## What's new in 0.2.0
+
+- **New Year battle:** the old year and the new year turn into warriors made of glowing dots and fight, with a live countdown to midnight and a Replay button. [Details](#new-year-battle)
+- **Diwali fireworks:** rockets burst above falling marigold petals and a row of lit diyas. Tap to launch one more. [Details](#diwali-fireworks-and-holi-colour)
+- **Holi colour:** bursts of gulal open among falling drops of colour. Tap to throw more. [Details](#diwali-fireworks-and-holi-colour)
+- **Santa's sleigh:** Santa and four reindeer fly past at Christmas. Add `santa` to turn him on. [Details](#santas-sleigh)
+
+New Year, Diwali and Holi work without any setup. These animations are for the web; React Native shows each event's particles and decorations instead.
+
 ## Pictures
+
+| New Year battle | Santa's sleigh |
+| --- | --- |
+| ![New Year effect: two warriors made of glowing dots, 2026 in pale blue and 2027 in gold, charging with swords raised](docs/images/new-year.png) | ![Santa's sleigh and four reindeer flying across a page while snow falls](docs/images/santa.png) |
 
 | Diwali | Eid al-Fitr |
 | --- | --- |
@@ -243,6 +256,16 @@ Pass an object to change how he flies. Times are in seconds:
 
 He flies in front of the snow, never blocks clicks, stops with the "Turn off" button, and is not shown to visitors who prefer reduced motion. Effects are drawn over your page, so set `zIndex` below your navigation's to keep it in front of him. The artwork (about 7 KB compressed) is a separate file that loads only when Santa is on; the `<script>` version always includes it. It is a `data:` image, so a strict Content Security Policy needs `img-src data:`. Santa is not in the React Native version.
 
+### Full-screen pages
+
+The repository also has three full-screen versions, each a single HTML file that works offline. Download one and open it in a browser. They are separate from the npm package.
+
+- [`newyear.html`](https://github.com/es-77/festive-effects/blob/master/newyear.html): the New Year battle on a night sky. It has an extra scene that is not in the package: a small 2026 comes back to ask "Still here?", and the winner chases it away with a whip.
+- [`diwali.html`](https://github.com/es-77/festive-effects/blob/master/diwali.html): fireworks and diyas.
+- [`holi.html`](https://github.com/es-77/festive-effects/blob/master/holi.html): clouds and splashes of colour.
+
+Each has a "Turn off" button and respects reduced motion.
+
 ### Dates for later years
 
 New Year, Epiphany, Orthodox Christmas and Christmas repeat every year. **The other events only have 2027 dates**, so add new ones each year:
@@ -281,8 +304,8 @@ createFestiveEffects({
 - **Christian:** `epiphany`, `orthodox-christmas`, `ash-wednesday`, `maundy-thursday`, `good-friday`, `easter`, `orthodox-easter`, `ascension`, `pentecost`, `christmas`
 - **Hindu:** `makar-sankranti`, `vasant-panchami`, `maha-shivaratri`, `holi`, `ram-navami`, `hanuman-jayanti`, `janmashtami`, `navaratri`, `diwali`
 - **Jewish:** `tu-bishvat`, `purim`, `passover`, `shavuot`, `rosh-hashanah`, `yom-kippur`, `sukkot`, `shemini-atzeret`, `simchat-torah`, `hanukkah`
-- **Everyone:** `new-year`
 - **Muslim:** `ramadan`, `laylat-al-qadr`, `eid-al-fitr`, `eid-al-adha`, `islamic-new-year`, `ashura`, `mawlid`
+- **Everyone:** `new-year`
 
 ## Development
 

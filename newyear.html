@@ -13,6 +13,10 @@
 html:not(.off),html:not(.off) body{height:100%;margin:0;overflow:hidden;background:#050b2c}
 #scene{position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;color:#f6f1e4;background:linear-gradient(#040a28 0%,#0b1a55 45%,#2c2273 76%,#55297d 100%);font-family:Fraunces,Georgia,serif;font-weight:600;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#scene #front{pointer-events:none}
+#scene #front[hidden]{display:none}
+#scene footer{transition:opacity .35s}
+#scene footer.dim{opacity:.16}
 #scene header,#scene footer{position:relative;width:100%;pointer-events:none}
 #scene header{padding:calc(clamp(18px,5vh,52px) + env(safe-area-inset-top)) 20px 0}
 #scene h1{margin:0;min-height:1.1em;font:inherit;font-size:clamp(1.9rem,min(6.4vw,9vh),4.4rem);line-height:1.1;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 2px 18px #050b2c;transition:opacity .45s}
@@ -44,6 +48,7 @@ html:not(.off),html:not(.off) body{height:100%;margin:0;overflow:hidden;backgrou
     <div id="clock" role="timer"></div>
     <p id="until">until midnight on 1 January 2027, your time</p>
   </footer>
+  <canvas id="front" aria-hidden="true"></canvas>
 </div>
 <div class="bar"><button type="button" id="replay">Replay the battle</button><button type="button" id="power">Turn off</button></div>
 <script>
@@ -55,11 +60,16 @@ const T = {
   morph: 6.0,                     // the numbers become warriors
   hits: [9.4, 11.5, 13.6],        // three clashes
   final: 15.8,                    // the winning blow
-  home: 18.4,                     // the winner turns back into 2027 and moves to the centre
+  peek: 17.5,                     // a small 2026 peeks in from the corner
+  sheathe: 19.6,                  // the sword goes away and the whip comes out
+  lashes: [22.2, 24.1],           // "Ouch!" and "Bye bye!"
+  home: 26.4,                     // the winner turns back into 2027 and moves to the centre
 };
 const FIREWORK_EVERY = [0.7, 1.2];
 
 const scene = document.getElementById('scene'), canvas = scene.querySelector('canvas'), g = canvas.getContext('2d');
+const front = document.getElementById('front'), f2 = front.getContext('2d');
+const footer = scene.querySelector('footer');
 const title = scene.querySelector('h1'), clock = document.getElementById('clock'), replay = document.getElementById('replay'), power = document.getElementById('power');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0];
@@ -70,6 +80,7 @@ const COLOURS = ['#ff5c8a', '#5ce1e6', '#8dff8a', '#b88cff', '#ff7a3d', '#5aa2ff
 const SHADES = [['#eef4ff', '#b4c4de', '#7f95bb'], ['#fff6d2', '#ffcb4d', '#ee9a1c']];
 
 let W = 0, H = 0, dpr = 1, size = 0, ground = 0, middle = 0, room = 0, dotR = 2, stars, t = 0, last = 0, raf = 0, on = true, shake = 0, nextFirework = 0;
+let hand = null; // where the winner's hand is, for the whip
 let teams = [], sparks = [], rockets = [], bursts = [], shards = null, won = false;
 
 function sprite(px, draw) { const c = document.createElement('canvas'); c.width = c.height = px; draw(c.getContext('2d')); return c; }
@@ -94,6 +105,12 @@ const POSE = {
   block:   [-.08, .6, -.65, -.6, -.3, -.4, .9, .5, 1.5, .35, 0],
   reel:    [-.42, .75, -.25, -.15, -.75, 2.2, .4, .9, 1.9, .3, 0],
   leap:    [.22, 1.35, -1.6, -.45, -1.25, 2.9, .55, .5, .9, .6, 0],
+  puzzled: [-.14, .3, -.1, -.3, -.1, 1.0, .9, .9, .5, 1.3, 0],
+  stow:    [.1, .3, -.12, -.3, -.12, -.75, 1.75, -1.9, .5, .9, 0],
+  ready:   [.08, .42, -.3, -.4, -.22, .55, 1.25, 0, .35, 1.0, 0],
+  wind:    [-.2, .5, -.3, -.5, -.35, 3.45, .5, 0, 1.0, .5, 0],
+  lash:    [.4, .95, -.75, -.7, -.12, 1.25, .1, 0, -.3, .7, 0],
+  proud:   [-.12, .28, -.04, -.28, -.04, -.55, 1.7, 0, -.45, 1.6, 0],
   victory: [-.03, .3, -.05, -.3, -.05, 2.95, .12, .06, .35, .9, 0],
 };
 const blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
@@ -117,8 +134,12 @@ const BODY = [
   ['torso', 15, 1], ['belt', 3, 0], ['skirt', 6, 2], ['thighN', 7, 1], ['shinN', 6, 1], ['footN', 2, 1], ['head', 7, 1], ['crest', 6, 0],
   ['shield', 9, 1], ['rim', 7, 0], ['armN', 4, 1], ['foreN', 4, 1], ['guard', 2, 0], ['blade', 10, 0],
 ];
-function bodyPoint(d, j, team, time) {
+function bodyPoint(d, j, team, time, stowed = 0) {
   const { u, v } = d;
+  if (stowed && (d.part === 'blade' || d.part === 'guard')) { // hanging at the belt, pointing back
+    const held = bodyPoint(d, j, team, time), a = j.hip[0] + .05, b = j.hip[1] - .01, long = d.part === 'blade' ? u * .5 : .06, side = d.part === 'blade' ? v * .012 : (u - .5) * .11;
+    return [mix(held[0], a - long * .82 + side * .57, stowed), mix(held[1], b + long * .57 + side * .82, stowed)];
+  }
   const bone = (a, b, w0, w1) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = v * mix(w0, w1, u); return [a[0] + dx * u - dy / l * w, a[1] + dy * u + dx / l * w]; };
   switch (d.part) {
     case 'thighF': return bone(j.hip, j.kneeF, .045, .032);
@@ -186,8 +207,9 @@ function build() {
   });
 }
 function resize() {
+  corner();
   W = scene.clientWidth; H = scene.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.width = front.width = W * dpr; canvas.height = front.height = H * dpr;
   const top = title.getBoundingClientRect().bottom, bottom = clock.getBoundingClientRect().top;
   room = bottom - top;
   size = Math.min(room * .72, W * .5, 430);           // a warrior's height, sword not included
@@ -220,7 +242,9 @@ function fighter(team, now) { // where a warrior stands at a moment, and in whic
     }
     if (last) { // only 2027 is left standing
       const pose = [...strike]; pose[10] = .27 * (1 - out(part(now, hit, hit + .22)));
-      return { x: mix(there, W * .5 + reach() * .3, smooth(part(now, hit, hit + .7))), pose: blend(pose, POSE.victory, smooth(part(now, hit + .85, hit + 1.35))) };
+      const stand = mix(there, W * .5 + reach() * .3, smooth(part(now, hit, hit + .7)));
+      if (now < T.peek) return { x: stand, pose: blend(pose, POSE.victory, smooth(part(now, hit + .85, hit + 1.35))) };
+      return scolding(now, stand);
     }
     const far = mix(there, base, .85);
     if (now < hit + .1) return { x: there, pose: strike };
@@ -228,6 +252,151 @@ function fighter(team, now) { // where a warrior stands at a moment, and in whic
     if (now < hit + 1.1) { const k = part(now, hit + .62, hit + 1.1); return { x: mix(far, base, smooth(k)), pose: blend(POSE.reel, idle, smooth(k)) }; }
   }
   return { x: base, pose: blend(POSE.salute, idle, smooth(part(now, T.morph + 2, T.morph + 2.5))) };
+}
+
+/* ---------- the little 2026 that will not leave ---------- */
+// It stands in the gap beside the buttons, so it is smaller on narrow phones
+const corner = () => { const r = document.querySelector('.bar').getBoundingClientRect(); gap = r.left; barTop = r.top; };
+const miniWidth = () => Math.max(42, Math.min(124, Math.max(56, W * .1), H * .2, (gap - 12) / 1.12)), miniHome = () => miniWidth() * .56 + Math.max(5, W * .014);
+const feet = () => gap < 58 ? barTop - 4 : H - 10; // no gap at all: it stands above the buttons
+let gap = 400, barTop = 0;
+function scolding(now, stand) { // the winner sees it, swaps the sword for a whip, and swings twice
+  const near = Math.min(stand, miniHome() + size * .85), go = part(now, T.sheathe + 1.1, T.sheathe + 1.9), [one, two] = T.lashes;
+  const at = (from, to, a, b) => blend(from, to, smooth(part(now, a, b)));
+  let pose = at(POSE.victory, POSE.puzzled, T.peek + .7, T.peek + 1.1);
+  pose = at(pose, POSE.stow, T.sheathe, T.sheathe + .5);
+  pose = at(pose, POSE.ready, T.sheathe + .85, T.sheathe + 1.15);
+  if (go > 0 && go < 1) pose = blend(pose, running(now * 11, POSE.ready), Math.sin(go * Math.PI) * .6);
+  for (const hit of [one, two]) {
+    pose = at(pose, POSE.wind, hit - .7, hit - .25);
+    pose = at(pose, POSE.lash, hit - .2, hit);
+    pose = at(pose, POSE.ready, hit + .3, hit + .7);
+  }
+  pose = at(pose, POSE.proud, two + 1.1, two + 1.5);
+  if (now > two + 1.4) pose[10] = Math.abs(Math.sin(now * 11)) * .014; // a chuckle
+  return { x: mix(stand, near, smooth(go)), pose };
+}
+function mini(now) { // where the little one is and how it feels
+  const u = miniWidth(), stay = miniHome(), [one, two] = T.lashes, q = (a, b) => part(now, a, b);
+  const m = { u, x: stay, y: feet(), tilt: 0, squash: 0, legs: Math.sin(now * 5) * .12, run: 0, mood: 'cheeky', look: .7, say: '', pop: 0 };
+  const say = (text, a, b) => { if (now > a && now < b) { m.say = text; m.pop = Math.min(1, q(a, a + .22) * (1 + Math.sin(q(a, a + .3) * Math.PI) * .18)) * (1 - q(b - .15, b)); } };
+  if (now < T.peek + 1.15) { // peeks round the edge, then hops in
+    const hop = q(T.peek + .8, T.peek + 1.15);
+    m.x = mix(mix(-u * .75, u * .06, out(q(T.peek, T.peek + .5))), stay, smooth(hop));
+    m.tilt = .3 * (1 - hop); m.y -= Math.sin(hop * Math.PI) * u * .3;
+  }
+  say('Still here?', T.peek + 1.0, T.sheathe + 1.2);
+  if (now > T.sheathe + .9) { m.mood = 'scared'; m.x += Math.sin(now * 55) * u * .012; m.legs = Math.sin(now * 40) * .1; }
+  if (now > one) {
+    const jump = q(one, one + .62);
+    m.y -= Math.sin(jump * Math.PI) * u * .95; m.tilt = Math.sin(jump * TAU) * .32; m.squash = Math.sin(q(one + .62, one + .85) * Math.PI) * .25;
+    if (jump < 1) { m.mood = 'ouch'; m.legs = Math.sin(now * 38) * .8; } else if (now < one + 1.1) m.mood = 'ouch';
+  }
+  say('Ouch!', one + .04, one + 1.2);
+  if (now > two) {
+    const jump = q(two, two + .45), wheel = q(two + .55, two + 1.2), dash = q(two + 1.2, two + 1.6);
+    m.mood = jump < 1 ? 'ouch' : 'scared'; m.look = jump < 1 ? .7 : -.9;
+    m.y -= Math.sin(jump * Math.PI) * u * .6; m.tilt = Math.sin(jump * TAU) * .25;
+    if (wheel > 0) { m.run = now * 34; m.x += Math.sin(wheel * Math.PI / 2) * u * .16; m.tilt = mix(.16, -.3, smooth(q(two + 1.1, two + 1.3))); m.y -= Math.abs(Math.sin(now * 34)) * u * .04; }
+    m.x -= dash * dash * (stay + u * 2);
+  }
+  say('Bye bye!', two + .06, two + 1.38);
+  return m;
+}
+function drawMini(c, now) {
+  const m = mini(now), u = m.u, leg = u * .34, line = Math.max(2.2, u * .036);
+  if (m.x < -u) return;
+  c.save(); c.translate(m.x, m.y - leg);
+  c.lineCap = c.lineJoin = 'round';
+  for (const side of [-1, 1]) { // stick legs with little boots
+    const a = m.run ? Math.sin(m.run + (side > 0 ? Math.PI : 0)) * 1.15 : side * (.06 + Math.abs(m.legs)) + m.legs * .4, bend = m.run ? .7 + Math.cos(m.run + (side > 0 ? Math.PI : 0)) * .6 : .12;
+    const hx = side * u * .15, kx = hx + Math.sin(a) * leg * .52, ky = Math.cos(a) * leg * .5, fx = kx + Math.sin(a - bend * (m.look < 0 ? -1 : 1) * .6) * leg * .5, fy = Math.min(leg - line * .4, ky + Math.abs(Math.cos(a - bend * .6)) * leg * .5);
+    c.strokeStyle = '#dfe8f7'; c.lineWidth = line; c.beginPath(); c.moveTo(hx, -u * .04); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+    c.fillStyle = '#ff7a5c'; c.beginPath(); c.ellipse(fx + Math.sign(m.look) * u * .035, fy, u * .075, u * .042, 0, 0, TAU); c.fill();
+  }
+  c.rotate(m.tilt); c.scale(1 + m.squash, 1 - m.squash);
+  c.font = `600 ${u * .455}px Fraunces, Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.shadowColor = '#9fb8e6'; c.shadowBlur = u * .12 * dpr; c.fillStyle = '#c3d1e8'; c.fillText('2026', 0, 0); c.shadowBlur = 0;
+  c.lineWidth = Math.max(1, u * .012); c.strokeStyle = '#5f769f'; c.strokeText('2026', 0, 0);
+  // a sticking plaster, after all that
+  c.save(); c.translate(u * .36, -u * .13); c.rotate(-.6); c.fillStyle = '#f0b98d'; c.beginPath(); c.roundRect(-u * .085, -u * .03, u * .17, u * .06, u * .03); c.fill(); c.fillStyle = '#d99463'; c.fillRect(-u * .028, -u * .03, u * .056, u * .06); c.restore();
+  const wide = m.mood === 'cheeky' ? 1 : 1.22, ey = -u * .31, blink = m.mood === 'cheeky' && now % 1.7 < .1;
+  for (const side of [-1, 1]) { // big eyes
+    const ex = side * u * .1 - u * .02, r = u * .082 * wide;
+    if (m.mood === 'ouch') { c.strokeStyle = '#1c2750'; c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, r, 0, TAU); c.fill(); c.lineWidth = line * .8; c.beginPath(); c.moveTo(ex + side * r * .55, ey - r * .5); c.lineTo(ex - side * r * .4, ey); c.lineTo(ex + side * r * .55, ey + r * .5); c.stroke(); continue; }
+    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, ey, r, blink ? r * .15 : r, 0, 0, TAU); c.fill();
+    if (!blink) { c.fillStyle = '#1c2750'; c.beginPath(); c.arc(ex + m.look * r * .4, ey - r * (m.mood === 'scared' ? .3 : .1), r * (m.mood === 'scared' ? .32 : .5), 0, TAU); c.fill(); }
+    c.strokeStyle = '#e8effb'; c.lineWidth = line * .8; c.beginPath(); const lift = m.mood === 'scared' ? .5 : -.35; c.moveTo(ex - side * r * .9, ey - r * (1.45 + lift * .6)); c.lineTo(ex + side * r * .9, ey - r * (1.45 - lift * .3)); c.stroke();
+  }
+  c.fillStyle = '#1c2750'; c.strokeStyle = '#1c2750'; c.lineWidth = line * .9; c.beginPath();
+  if (m.mood === 'cheeky') { c.arc(-u * .02, -u * .185, u * .055, .15, Math.PI - .15); c.stroke(); } else { c.ellipse(-u * .02, -u * .15, u * .04, m.mood === 'ouch' ? u * .06 : u * .03, 0, 0, TAU); c.fill(); }
+  c.restore();
+  if (m.say && m.pop > 0) { // speech bubble, kept on the screen
+    const px = Math.max(17, u * .2); c.font = `600 ${px}px Fraunces, Georgia, serif`;
+    const w = c.measureText(m.say).width + px * 1.5, h = px * 1.95, tipX = Math.max(16, m.x + u * .1), tipY = m.y - leg - u * .5, bx = Math.max(8, tipX - w * .25), by = Math.min(tipY - h - px * .55, bx + w > gap - 4 ? barTop - h - 6 : H);
+    c.save(); c.translate(tipX, tipY); c.scale(m.pop, m.pop); c.rotate((1 - m.pop) * -.2); c.translate(-tipX, -tipY);
+    c.fillStyle = '#fff8e6'; c.beginPath(); c.roundRect(bx, by, w, h, h * .42); c.fill();
+    c.beginPath(); c.moveTo(tipX - px * .1, by + h - 2); c.lineTo(tipX, tipY); c.lineTo(tipX + px * .75, by + h - 2); c.fill();
+    c.fillStyle = '#1c2750'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m.say, bx + w / 2, by + h / 2 + px * .05); c.restore();
+  }
+}
+// Leather whip: a curve through four points that move between a few shapes
+function whipShape(now) {
+  const { x, y } = hand, s = size, m = mini(now), near = (a, b) => [x - a * s, y + b * s], low = (ground - y) / s; // a is forwards, which is left
+  const target = [miniHome() + m.u * .2, feet() - m.u * .55];
+  const hang = [[x, y], near(.12, low * .55), near(-.02, low * 1.0), near(-.34, low * .97 + Math.sin(now * 3) * .012)];
+  const back = [[x, y], near(-.2, -.3), near(-.62, -.32), near(-.95, .12)], over = [[x, y], near(-.02, -.42), near(.12, -.82), near(-.5, -.8)];
+  const hit = [[x, y], [mix(x, target[0], .3), mix(y, target[1], .12) - s * .12], [mix(x, target[0], .75), mix(y, target[1], .6) - s * .1], target];
+  const to = (a, b, k) => a.map((p, i) => [mix(p[0], b[i][0], k), mix(p[1], b[i][1], k)]);
+  let shape = hang;
+  for (const at of T.lashes) {
+    if (now > at - .7) shape = to(shape, back, smooth(part(now, at - .7, at - .25)));
+    if (now > at - .25) shape = to(shape, over, smooth(part(now, at - .25, at - .11)));
+    if (now > at - .11) shape = to(shape, hit, part(now, at - .11, at) ** 1.4);
+    if (now > at + .1) shape = to(shape, hang, smooth(part(now, at + .1, at + .75)));
+  }
+  return shape;
+}
+function drawWhip(c, now) {
+  const grown = smooth(part(now, T.sheathe + .85, T.sheathe + 1.3)) * (1 - smooth(part(now, T.home - .35, T.home)));
+  if (!hand || grown <= 0) return;
+  const p = whipShape(now), n = 40, pts = [], lively = Math.min(...T.lashes.map((at) => Math.abs(now - at - .25)));
+  for (let i = 0; i <= n; i++) {
+    const k = i / n * grown, a = 1 - k, wave = Math.sin(k * 11 - now * 16) * size * .022 * k * clamp(1 - lively * 1.6);
+    pts.push([0, 1].map((d) => a * a * a * p[0][d] + 3 * a * a * k * p[1][d] + 3 * a * k * k * p[2][d] + k * k * k * p[3][d] + (d ? wave : 0)));
+  }
+  const thick = Math.max(3.4, size * .021);
+  c.lineCap = c.lineJoin = 'round';
+  for (const [colour, extra] of [['#3b1d0c', 2.2], ['#a9652b', 0]]) for (let i = 0; i < n; i++) { c.strokeStyle = colour; c.lineWidth = thick * (1 - i / n * .72) + extra; c.beginPath(); c.moveTo(...pts[i]); c.lineTo(...pts[i + 1]); c.stroke(); }
+  c.strokeStyle = '#e9b77c'; c.lineWidth = Math.max(1, thick * .26); // the braid
+  for (let i = 1; i < n * .8; i += 1.5) { const q = pts[i | 0], r = pts[(i | 0) + 1], w = thick * .3 * (1 - i / n * .7), dx = r[0] - q[0], dy = r[1] - q[1], l = Math.hypot(dx, dy) || 1; c.beginPath(); c.moveTo(q[0] - dy / l * w, q[1] + dx / l * w); c.lineTo(r[0] + dy / l * w, r[1] - dx / l * w); c.stroke(); }
+  const [a, b] = [pts[0], pts[3]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, grip = size * .05; // the handle
+  c.strokeStyle = '#3b1d0c'; c.lineWidth = thick * 1.9; c.beginPath(); c.moveTo(a[0] - dx / l * grip, a[1] - dy / l * grip); c.lineTo(a[0] + dx / l * grip, a[1] + dy / l * grip); c.stroke();
+  c.strokeStyle = '#c98443'; c.lineWidth = thick * 1.2; c.stroke();
+}
+function lash(i) { // the whip lands
+  const u = miniWidth(), x = miniHome() + u * .2, y = feet() - u * .6;
+  shake = 5;
+  for (let k = 0; k < 46; k++) { const a = rand(-Math.PI, .25), v = u * rand(1.5, 7); sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: rand(.35, .85), c: pick(COLOURS), r: rand(1, 2.4), front: true }); }
+  sparks.push({ x, y, vx: 0, vy: 0, t: 0, life: .3, c: '#fff3c4', flash: u * .8, front: true });
+}
+function dust() { const u = miniWidth(); for (let k = 0; k < 16; k++) puffs.push({ x: miniHome() + rand(-.3, .4) * u, y: feet() - 2 - rand(0, .12) * u, r: rand(.08, .19) * u, vx: rand(.1, 1.1) * u, t: 0, life: rand(.5, 1) }); }
+let puffs = [];
+function drawFront() {
+  const busy = t > T.peek && t < T.home + .1 && !calm.matches;
+  if (front.hidden !== !busy) {
+    front.hidden = !busy;
+    if (busy) corner();
+    footer.classList.toggle('dim', busy && W < 600); // on phones the speech bubble needs the room
+  }
+  if (!busy) return;
+  f2.setTransform(dpr, 0, 0, dpr, 0, 0); f2.globalAlpha = 1; f2.clearRect(0, 0, W, H);
+  if (shake > .3) f2.translate(rand(-shake, shake), rand(-shake, shake) * .6);
+  f2.fillStyle = '#cfd6f3';
+  for (const p of puffs) { const k = p.t / p.life; f2.globalAlpha = .55 * (1 - k); f2.beginPath(); f2.arc(p.x + p.vx * k, p.y - p.r * k * 1.6, p.r * (.5 + k), 0, TAU); f2.fill(); }
+  f2.globalAlpha = 1;
+  drawMini(f2, t); drawWhip(f2, t);
+  f2.lineCap = 'round'; drawSparks(f2, true);
 }
 
 function placeDots(now) {
@@ -240,7 +409,8 @@ function placeDots(now) {
     const who = now > T.morph - .1 && (!team || back < 1) ? fighter(team, now) : null, j = who && skeleton(who.pose);
     const hits = [...T.hits, T.final], since = Math.min(...hits.map((h) => now >= h ? now - h : 9)), jitter = since < .5 ? (1 - since * 2) * size * .022 : 0;
     const speed = who ? Math.abs(fighter(team, now + .02).x - who.x) / .02 / size : 0, drag = Math.min(.2, speed * .07);
-    const begin = team ? T.slide - .1 : T.gather;
+    const begin = team ? T.slide - .1 : T.gather, stowed = team ? smooth(part(now, T.sheathe + .25, T.sheathe + .75)) : 0;
+    if (team && j) hand = { x: who.x + j.handN[0] * size * flip, y: ground + (j.handN[1] - j.down) * size };
     for (const d of dots) {
       const g1 = smooth(part(now, begin + d.late * .8, begin + 1.1 + d.late * .8));
       let x = mix(d.sx * W + Math.sin(now * .7 + d.f) * 14, cx + d.yx * width, g1), y = mix(d.sy * H + Math.cos(now * .6 + d.f) * 14, cy + d.yy * width, g1);
@@ -248,7 +418,7 @@ function placeDots(now) {
       if (team && now > T.home) m = 1 - part(now, T.home + d.late * .5, T.home + 1.1 + d.late * .5);
       if (m > 0 && j) {
         d.drag += (drag - d.drag) * .15;
-        const p = bodyPoint(d, j, team, now), k = smooth(m), swirl = Math.sin(m * Math.PI) * size * .16;
+        const p = bodyPoint(d, j, team, now, stowed), k = smooth(m), swirl = Math.sin(m * Math.PI) * size * .16;
         x = mix(x, who.x + p[0] * size * flip, k) + Math.cos(d.f + m * 4) * swirl; y = mix(y, ground + (p[1] - j.down) * size, k) + Math.sin(d.f + m * 4) * swirl;
         if (jitter) { x += rand(-jitter, jitter); y += rand(-jitter, jitter); }
       }
@@ -311,10 +481,15 @@ function draw() {
     }
   });
   if (shards) for (const s of shards) { const r = dotR * s.r * 3; g.globalAlpha = clamp((s.life - s.t) / .9); if (g.globalAlpha > .01) g.drawImage(dotArt[0][s.tone], s.x - r, s.y - r, r * 2, r * 2); }
+  drawSparks(g, false);
+  drawFront();
+}
+function drawSparks(c, inFront) {
   for (const s of sparks) {
+    if (!!s.front !== inFront) continue;
     const left = 1 - s.t / s.life;
-    if (s.flash) { const r = s.flash * (1.3 - left * .5); g.globalAlpha = left * .7; g.drawImage(glows[s.c], s.x - r, s.y - r, r * 2, r * 2); continue; }
-    g.globalAlpha = Math.min(1, left * 1.6); g.strokeStyle = s.c; g.lineWidth = s.r; g.beginPath(); g.moveTo(s.x - s.vx * .035, s.y - s.vy * .035); g.lineTo(s.x, s.y); g.stroke();
+    if (s.flash) { const r = s.flash * (1.3 - left * .5); c.globalAlpha = left * .7; c.drawImage(glows[s.c], s.x - r, s.y - r, r * 2, r * 2); continue; }
+    c.globalAlpha = Math.min(1, left * 1.6); c.strokeStyle = s.c; c.lineWidth = s.r; c.beginPath(); c.moveTo(s.x - s.vx * .035, s.y - s.vy * .035); c.lineTo(s.x, s.y); c.stroke();
   }
 }
 
@@ -324,10 +499,14 @@ function step(dt) {
   const passed = (at) => before < at && t >= at;
   T.hits.forEach((at, i) => { if (passed(at)) clash(i); });
   if (passed(T.final)) { placeDots(T.final - .001); clash(3); shatter(); }
+  T.lashes.forEach((at, i) => { if (passed(at)) lash(i); });
+  if (passed(T.lashes[1] + 1.2)) dust();
   if (passed(T.home)) heading(true);
   shake *= Math.exp(-dt * 7);
   for (const s of sparks) { s.t += dt; s.vy += size * 3 * dt; s.vx *= 1 - 1.6 * dt; s.x += s.vx * dt; s.y += s.vy * dt; }
   sparks = sparks.filter((s) => s.t < s.life);
+  for (const p of puffs) p.t += dt;
+  puffs = puffs.filter((p) => p.t < p.life);
   if (shards) {
     for (const s of shards) { s.t += dt; s.vy += size * 3.4 * dt; s.vx *= 1 - dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.y > s.floor && s.vy > 0) { s.y = s.floor; s.vy *= -.32; s.vx *= .6; } }
     shards = shards.filter((s) => s.t < s.life);
@@ -336,7 +515,7 @@ function step(dt) {
   rockets = rockets.filter((r) => r.t < r.time);
   for (const b of bursts) b.t += dt;
   bursts = bursts.filter((b) => b.t < b.life).slice(-12);
-  if (t > T.home + .5 && (nextFirework -= dt) <= 0) { launch(...around(), rand(.65, .9)); nextFirework = rand(...FIREWORK_EVERY); }
+  if (t > T.home + 1.4 && (nextFirework -= dt) <= 0) { launch(...around(), rand(.65, .9)); nextFirework = rand(...FIREWORK_EVERY); }
 }
 function frame(now) { step(Math.min(.05, Math.max(0, (now - last) / 1000))); last = now; draw(); raf = requestAnimationFrame(frame); }
 
@@ -359,7 +538,7 @@ function count() {
 count();
 
 /* ---------- controls ---------- */
-function reset() { t = 0; shake = 0; nextFirework = 0; sparks = []; rockets = []; bursts = []; shards = null; }
+function reset() { t = 0; shake = 0; nextFirework = 0; sparks = []; puffs = []; rockets = []; bursts = []; shards = null; }
 function start() {
   document.documentElement.classList.toggle('off', !on);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', on ? '#050b2c' : '');
