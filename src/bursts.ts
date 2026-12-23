@@ -58,6 +58,8 @@ const dots = (g: Ctx, list: [number, number, number][], k: number, x = 0, y = 0)
 export class Bursts {
   options: BurstOptions = {};
   intensity = 1;
+  /** Set to false to launch only where the visitor taps. */
+  auto = true;
   /** Set to false to fade everything out. `done` is then true once nothing is left. */
   active = true;
   rockets: Rocket[] = [];
@@ -89,7 +91,7 @@ export class Bursts {
     this.fireworks = this.fireworks.filter((b) => b.t < b.life).slice(-12);
     this.puffs = this.puffs.filter((b) => b.t < b.life).slice(-14);
     this.splats = this.splats.filter((b) => b.t < b.life).slice(-8);
-    if (!this.active || (this.next -= dt) > 0) return;
+    if (!this.active || !this.auto || (this.next -= dt) > 0) return;
     const { w, h } = this.size(), fire = this.kind === 'fireworks';
     // Never more than about two a second, so the screen does not flash
     this.next = Math.max(0.45, rand(...(this.options.every || (fire ? [0.8, 1.3] : [1, 1.7]))) / Math.min(2, Math.max(0.2, this.intensity)));

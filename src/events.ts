@@ -7,7 +7,7 @@ const GOLD = ['#e8b93f', '#f3d37c'];
 /** Pink, yellow, green, blue, purple and orange. */
 const GULAL = ['#f0257f', '#f7bd00', '#2fb457', '#1e8fe6', '#9446d6', '#ff7a1a'];
 const twinkle = (count: number, colors = GOLD, opacity = 0.85) => P('sparkle', 'twinkle', count, [4, 11], [0, 0], colors, opacity);
-type Look = { solemn?: boolean; snow?: boolean; particles?: Particles[]; hang?: ArtName[]; left?: ArtName[]; right?: ArtName[]; row?: ArtName; bursts?: FestiveEvent['bursts'] };
+type Look = { solemn?: boolean; snow?: boolean; particles?: Particles[]; hang?: ArtName[]; left?: ArtName[]; right?: ArtName[]; row?: ArtName; bursts?: FestiveEvent['bursts']; battle?: boolean };
 const E = (religion: string, id: string, name: string, greeting: string, dates: DateRange[], look: Look): FestiveEvent => ({ id, name, religion, greeting, dates, ...look });
 
 export const SNOW: Particles[] = [P('soft', 'snow', 210, [1.8, 7.5], [16, 52], ['white'], 0.95)];
@@ -52,5 +52,6 @@ export const builtInEvents: FestiveEvent[] = [
  E('muslim', 'eid-al-adha', 'Eid al-Adha', 'Eid al-Adha Mubarak', ['2027-05-17'], {particles:[twinkle(24),P('star','fall',18,[4,8],[18,36],['#e5b64c','#5fa79c'])],hang:['lanternBlue','crescent','star8']}),
  E('muslim', 'islamic-new-year', 'Islamic New Year', 'A peaceful new year', ['2027-06-06'], {particles:[twinkle(26)],hang:['crescent','star8']}),
  E('muslim', 'ashura', 'Ashura', 'A day of remembrance', ['2027-06-15'], {solemn: true}),
- E('muslim', 'mawlid', 'Mawlid', 'Blessed Mawlid', [['2027-08-14', '2027-08-15']], {particles:[twinkle(28,['#e8c55a','#7cbf9a'])],hang:['lanternTeal','star8','crescent']})
+ E('muslim', 'mawlid', 'Mawlid', 'Blessed Mawlid', [['2027-08-14', '2027-08-15']], {particles:[twinkle(28,['#e8c55a','#7cbf9a'])],hang:['lanternTeal','star8','crescent']}),
+ E('secular', 'new-year', 'New Year', 'Happy New Year', [['12-31', '01-01']], {battle:true,bursts:'fireworks',particles:[twinkle(30),P('soft','fall',30,[1.2,2.8],[14,34],['#f3d37c','#b4c4de'])],hang:['star','star8']}),
 ];

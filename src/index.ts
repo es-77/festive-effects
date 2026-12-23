@@ -1,5 +1,6 @@
 import { drawArt, drawSnowPile, type ArtName } from './art';
 import { Bursts, type BurstOptions } from './bursts';
+import type { Battle } from './battle';
 import { SNOW } from './events';
 import { Santa, type SantaOptions } from './santa';
 import { bannerText, getSchedule, untilTomorrow } from './schedule';
@@ -37,6 +38,11 @@ export interface FestiveOptions extends ScheduleOptions {
    */
   bursts?: boolean | BurstOptions;
   /**
+   * At New Year, the old year and the new year fight as warriors made of dots. Default true: once per visit, with a Replay button.
+   * 'always' plays it on every page load. Not shown to visitors who prefer reduced motion.
+   */
+  battle?: boolean | 'always';
+  /**
    * Santa's sleigh crossing the screen now and then, at Christmas and with `winter` snow. Default false.
    * Not shown to visitors who prefer reduced motion.
    */
@@ -57,7 +63,7 @@ export interface FestiveOptions extends ScheduleOptions {
   zIndex?: number;
   /** Nonce for the <style> tag, if your Content Security Policy needs one. */
   nonce?: string;
-  labels?: { turnOff?: string; turnOn?: string };
+  labels?: { turnOff?: string; turnOn?: string; replay?: string };
   /** Called when the visitor turns effects off or on. */
   onToggle?: (on: boolean) => void;
 }
@@ -119,6 +125,10 @@ class Renderer implements FestiveEffects {
   private bannerKey = '';
   private pile: { el: HTMLElement; target: HTMLElement; margin: string; room: boolean; width: number; ro?: ResizeObserver; key: string } | null = null;
   private bursts: Bursts | null = null;
+  private battle: Battle | null = null;
+  /** 'wait': loading or fighting. 'won': over, and the greeting says so. */
+  private battleState: '' | 'wait' | 'won' = '';
+  private battleRun = 0;
   private santa: { flight: Santa; options: FestiveOptions['santa'] } | null = null;
   private timers: Record<string, ReturnType<typeof setTimeout>> = {};
   private cleanups: (() => void)[] = [];
@@ -184,6 +194,7 @@ class Renderer implements FestiveEffects {
     this.removeSanta();
     this.groups.clear();
     this.bursts = null;
+    this.stopBattle();
     this.root.remove();
   }
 
@@ -201,7 +212,8 @@ class Renderer implements FestiveEffects {
     if (this.userOff === !on) return;
     this.userOff = !on;
     if (this.remember) try { on ? localStorage.removeItem(this.key) : localStorage.setItem(this.key, 'off'); } catch { /* storage blocked */ }
-    this.render();
+    if (on) this.battleState = '';
+    this.render(on);
     this.o.onToggle?.(on);
   }
   /** Load the schedule for the date, then draw it. */
@@ -232,7 +244,7 @@ class Renderer implements FestiveEffects {
     this.dark = scheme.includes('dark') && (!scheme.includes('light') || (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches));
   }
 
-  private render() {
+  private render(again = false) {
     const on = this.isOn(), ev = on ? this.current : null, want = new Map<string, Particles[]>();
     if (on && this.schedule.snow) want.set('snow', SNOW);
     if (ev?.event.particles) want.set(ev.event.id, ev.event.particles);
@@ -245,6 +257,7 @@ class Renderer implements FestiveEffects {
     });
     this.root.style.zIndex = String(this.o.zIndex ?? 9999);
     this.root.classList.toggle('fe-still', this.still);
+    this.setBattle(again);
     this.setBursts(ev);
     this.drawDecor(ev);
     this.drawBanner();
@@ -290,7 +303,7 @@ class Renderer implements FestiveEffects {
     };
   }
   private wake() {
-    if (this.g && !document.hidden && !this.raf && (this.groups.size || this.bursts)) {
+    if (this.g && !document.hidden && !this.raf && (this.groups.size || this.bursts || this.battle)) {
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
     }
@@ -352,8 +365,45 @@ class Renderer implements FestiveEffects {
         g.restore();
       }
     });
-    if (this.bursts || (this.groups.size && (fading || !this.still))) this.raf = requestAnimationFrame(this.tick);
+    if (this.battle) {
+      this.battle.step(real);
+      if (this.battle.done) this.battle = null; else this.battle.draw(g, this.dark);
+    }
+    if (this.battle || this.bursts || (this.groups.size && (fading || !this.still))) this.raf = requestAnimationFrame(this.tick);
   };
+
+  /* ----- New Year: the battle and the countdown ----- */
+  /** The year that is ending, and the one that is starting. */
+  private get years(): [number, number] { const y = +this.schedule.date.slice(0, 4), to = +this.schedule.date.slice(5, 7) > 6 ? y + 1 : y; return [to - 1, to]; }
+  private get canFight() { return this.isOn() && !this.still && !!this.g && this.o.battle !== false && this.schedule.events.some((e) => e.event.battle); }
+  private setBattle(again: boolean) {
+    if (!this.canFight) { this.stopBattle(); return; }
+    if (this.battleState) return;
+    const key = `${this.key}-battle`, year = String(this.years[1]);
+    let seen = false;
+    try { seen = sessionStorage.getItem(key) === year; } catch { /* storage blocked */ }
+    if (seen && !again && this.o.battle !== 'always') return;
+    try { sessionStorage.setItem(key, year); } catch { /* storage blocked */ }
+    this.fight();
+  }
+  private fight() {
+    const run = ++this.battleRun;
+    this.battle = null;
+    this.battleState = 'wait';
+    const finish = () => { if (run === this.battleRun) { this.battleState = 'won'; this.render(); } };
+    import('./battle.js').then(({ Battle }) => {
+      if (run !== this.battleRun) return;
+      this.battle = new Battle(() => ({ w: this.w, h: this.h }), this.years, finish);
+      this.wake();
+    }, finish); // if it cannot load, go straight to the fireworks
+  }
+  private stopBattle() { this.battleRun++; this.battle = null; this.battleState = ''; }
+  private countdown() {
+    const text = this.banner.querySelector('.fe-count'), left = Math.ceil((new Date(this.years[1], 0, 1).getTime() - Date.now()) / 1000);
+    if (!text) return;
+    const two = (n: number) => String(Math.floor(n)).padStart(2, '0'), days = Math.floor(left / 86400);
+    text.textContent = left > 0 ? `${this.years[1]} in ${days ? `${days}d ` : ''}${two((left / 3600) % 24)}:${two((left / 60) % 60)}:${two(left % 60)}` : '';
+  }
 
   /* ----- fireworks and thrown colour ----- */
   private setBursts(ev: ActiveEvent | null) {
@@ -361,6 +411,7 @@ class Renderer implements FestiveEffects {
     if (!kind) { if (this.bursts) this.bursts.active = false; return; }
     if (this.bursts?.kind !== kind) this.bursts = new Bursts(kind, () => ({ w: this.w, h: this.h }));
     this.bursts.active = true;
+    this.bursts.auto = this.battleState !== 'wait';
     this.bursts.options = typeof option === 'object' ? option : {};
     this.bursts.intensity = this.o.intensity ?? 1;
   }
@@ -430,13 +481,16 @@ class Renderer implements FestiveEffects {
   private drawBanner() {
     const { schedule, o } = this, on = this.isOn(), control = o.userControl !== false;
     const something = o.enabled !== false && (schedule.events.length > 0 || schedule.snow);
-    const text = bannerText(schedule, this.current), showText = on && o.banner !== false;
+    const text = bannerText(schedule, this.current), counting = !!this.current?.event.battle, [from, to] = this.years;
+    if (counting && this.battleState) text.title = this.battleState === 'wait' ? `${from} vs ${to}` : `${to} wins! ${text.title}`;
+    const replay = control && on && counting && this.canFight, showText = on && o.banner !== false;
     const visible = something && (control || (showText && !!this.current));
     const label = on ? o.labels?.turnOff || 'Turn off' : o.labels?.turnOn || 'Turn effects on';
-    const key = JSON.stringify([visible, on, showText, control, label, text]);
+    const key = JSON.stringify([visible, on, showText, control, label, text, counting, replay, o.labels?.replay, to]);
     if (key === this.bannerKey) return;
     this.bannerKey = key;
-    const hadFocus = this.banner.contains(document.activeElement);
+    clearInterval(this.timers.count);
+    const focused = document.activeElement, hadFocus = this.banner.contains(focused), onReplay = !!focused?.classList.contains('fe-replay');
     this.banner.hidden = !visible;
     this.banner.classList.toggle('fe-mini', !showText);
     this.banner.textContent = '';
@@ -446,6 +500,22 @@ class Renderer implements FestiveEffects {
       box.textContent = text.title;
       if (text.detail) { const s = document.createElement('small'); s.textContent = text.detail; box.append(s); }
       this.banner.append(box);
+      if (counting) {
+        const s = document.createElement('small');
+        s.className = 'fe-count';
+        box.append(s);
+        this.countdown();
+        this.timers.count = setInterval(() => { if (!document.hidden) this.countdown(); }, 1000);
+      }
+    }
+    if (replay) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fe-replay';
+      b.textContent = o.labels?.replay || 'Replay';
+      b.setAttribute('aria-label', o.labels?.replay || 'Replay the battle');
+      b.addEventListener('click', () => { this.fight(); this.render(); });
+      this.banner.append(b);
     }
     if (control) {
       const button = document.createElement('button');
@@ -454,7 +524,7 @@ class Renderer implements FestiveEffects {
       if (on) button.setAttribute('aria-label', o.labels?.turnOff || 'Turn off festive effects');
       button.addEventListener('click', () => this.setUser(!on));
       this.banner.append(button);
-      if (hadFocus) button.focus({ preventScroll: true });
+      if (hadFocus) ((onReplay && this.banner.querySelector<HTMLElement>('.fe-replay')) || button).focus({ preventScroll: true });
     }
   }
 

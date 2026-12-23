@@ -164,7 +164,7 @@ React and React Native take these as props. Vue takes them in `options`.
 | `banner` | `true` | Show the greeting |
 | `userControl` | `true` | Show the off and on button |
 | `turnSeconds` | `20` | How often events that share a date swap |
-| `labels` | English | `{ turnOff: '...', turnOn: '...' }` |
+| `labels` | English | `{ turnOff: '...', turnOn: '...', replay: '...' }` |
 | `onToggle` | none | Called with `true` or `false` |
 | `storageKey` | `'festive-effects'` | Name used to save the visitor's choice |
 
@@ -174,6 +174,7 @@ Web only:
 | --- | --- | --- |
 | `snowPile` | none | Snow and snowmen on an element (see below) |
 | `bursts` | `true` | Fireworks at Diwali and thrown colour at Holi (see below) |
+| `battle` | `true` | The New Year battle (see below) |
 | `santa` | `false` | Santa's sleigh flying past (see below) |
 | `theme` | `'auto'` | `'light'` or `'dark'`, if the page colour is detected wrongly |
 | `remember` | `true` | Save the visitor's choice |
@@ -207,6 +208,12 @@ At Diwali, fireworks go up about once a second above the falling marigold petals
 
 They stop with the "Turn off" button and are not shown to visitors who prefer reduced motion. Your own events can use them too: add `bursts: 'fireworks'` or `bursts: 'colour'`. They are not in the React Native version, which shows the petals, drops and decorations.
 
+### New Year battle
+
+On 31 December and 1 January, glowing dots gather into the old year and the new year, turn into two warriors and fight. The new year wins, grows in the centre, then drifts away after a few seconds so your page is clear again, and fireworks follow. The years are worked out from the date. The banner counts down to midnight in the visitor's own time. To see it today, add `event="new-year"`.
+
+It plays once per visit, and the banner has a Replay button. Use `battle="always"` to play it on every page load, or `battle={false}` to leave it out. To switch off the whole event, use `events={{ 'new-year': false }}`. Visitors who prefer reduced motion see the greeting, countdown and decorations only. The battle loads only when it is needed, and is not in the React Native version. Its numerals are drawn from [Fraunces](https://github.com/undercasetype/Fraunces) (SIL Open Font License 1.1).
+
 ### Santa's sleigh
 
 Santa and four reindeer cross the screen every so often. He is off until you ask for him:
@@ -238,7 +245,7 @@ He flies in front of the snow, never blocks clicks, stops with the "Turn off" bu
 
 ### Dates for later years
 
-Epiphany, Orthodox Christmas and Christmas repeat every year. **The other events only have 2027 dates**, so add new ones each year:
+New Year, Epiphany, Orthodox Christmas and Christmas repeat every year. **The other events only have 2027 dates**, so add new ones each year:
 
 ```js
 createFestiveEffects({
@@ -274,6 +281,7 @@ createFestiveEffects({
 - **Christian:** `epiphany`, `orthodox-christmas`, `ash-wednesday`, `maundy-thursday`, `good-friday`, `easter`, `orthodox-easter`, `ascension`, `pentecost`, `christmas`
 - **Hindu:** `makar-sankranti`, `vasant-panchami`, `maha-shivaratri`, `holi`, `ram-navami`, `hanuman-jayanti`, `janmashtami`, `navaratri`, `diwali`
 - **Jewish:** `tu-bishvat`, `purim`, `passover`, `shavuot`, `rosh-hashanah`, `yom-kippur`, `sukkot`, `shemini-atzeret`, `simchat-torah`, `hanukkah`
+- **Everyone:** `new-year`
 - **Muslim:** `ramadan`, `laylat-al-qadr`, `eid-al-fitr`, `eid-al-adha`, `islamic-new-year`, `ashura`, `mawlid`
 
 ## Development

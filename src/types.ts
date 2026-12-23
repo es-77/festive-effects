@@ -34,6 +34,8 @@ export interface FestiveEvent {
   particles?: Particles[];
   /** Fireworks, or throws of coloured powder. Web only. */
   bursts?: BurstKind;
+  /** The old year and the new year fight, with a countdown to midnight on 1 January. Web only. */
+  battle?: boolean;
   /** Artwork hanging from the top. */
   hang?: ArtName[];
   /** Artwork in the bottom corners. */

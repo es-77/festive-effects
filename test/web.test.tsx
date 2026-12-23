@@ -172,6 +172,44 @@ describe('bursts', () => {
   });
 });
 
+describe('new year battle', () => {
+  const text = () => $('.fe-text')!.textContent!, replay = () => $('.fe-replay');
+  const ctx = new Proxy({}, { get: (_, k) => (k === 'getImageData' ? (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => ({ addColorStop() {} })), set: () => true });
+  let frame: (now: number) => void, now: number, plain: typeof HTMLCanvasElement.prototype.getContext;
+  const play = (seconds: number) => { for (let i = 0; i < seconds * 25; i++) frame((now += 40)); };
+  const loaded = async () => { await import('../src/battle'); await vi.advanceTimersByTimeAsync(0); };
+  beforeEach(() => {
+    sessionStorage.clear(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }); vi.setSystemTime(new Date(2026, 11, 31, 22, 58, 57)); now = performance.now() + 1000;
+    plain = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
+    vi.stubGlobal('Path2D', class { moveTo() {} quadraticCurveTo() {} arc() {} });
+    vi.stubGlobal('requestAnimationFrame', (f: typeof frame) => { frame = f; return 1; }); vi.stubGlobal('cancelAnimationFrame', () => {});
+  });
+  afterEach(() => { c?.destroy(); c = undefined; HTMLCanvasElement.prototype.getContext = plain; vi.unstubAllGlobals(); delete (window as any).matchMedia; });
+
+  it('plays, names the winner, then clears the page', async () => {
+    c = createFestiveEffects(); await loaded(); expect(text()).toContain('2026 vs 2027');
+    play(10); expect(text()).toContain('2026 vs 2027'); play(9); expect(text()).toContain('2027 wins! Happy New Year'); play(9); expect((c as any).battle).toBeNull();
+  });
+  it('counts down to midnight and carries on into the new year', async () => {
+    c = createFestiveEffects(); expect($('.fe-count')!.textContent).toBe('2027 in 01:01:03'); vi.advanceTimersByTime(2000); expect($('.fe-count')!.textContent).toBe('2027 in 01:01:01');
+    await loaded(); play(28); vi.advanceTimersByTime(3_700_000); expect(c.getSchedule().date).toBe('2027-01-01'); expect($('.fe-count')!.textContent).toBe(''); expect(text()).toContain('2027 wins!');
+  });
+  it('plays once per visit, with a replay button', async () => {
+    c = createFestiveEffects({ event: 'new-year' }); c.destroy(); c = createFestiveEffects({ event: 'new-year' }); expect(text()).not.toContain('vs');
+    replay()!.click(); expect(text()).toContain('2026 vs 2027'); await loaded(); expect((c as any).battle).not.toBeNull(); c.destroy();
+    c = createFestiveEffects({ event: 'new-year', battle: 'always' }); expect(text()).toContain('vs');
+  });
+  it('stops when turned off, and starts again when turned on', async () => {
+    c = createFestiveEffects(); await loaded(); play(3); c.turnOff(); expect((c as any).battle).toBeNull(); expect(replay()).toBeNull(); c.turnOn(); expect(text()).toContain('2026 vs 2027');
+  });
+  it('can be left out, respects reduced motion, and stays away from other events', () => {
+    c = createFestiveEffects({ battle: false }); expect(text()).toContain('Happy New Year'); expect(text()).not.toContain('vs'); expect(replay()).toBeNull(); c.destroy();
+    c = createFestiveEffects({ event: 'diwali' }); expect(replay()).toBeNull(); expect($('.fe-count')).toBeNull(); c.destroy();
+    (window as any).matchMedia = (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} });
+    c = createFestiveEffects(); expect(text()).not.toContain('vs'); expect(replay()).toBeNull(); expect($('.fe-count')!.textContent).toContain('2027 in');
+  });
+});
+
 describe('wrappers', () => {
   it('React: mounts once in StrictMode, updates and cleans up', () => {
     const r = render(<StrictMode><ReactEffects event="diwali" onToggle={() => {}} /></StrictMode>);

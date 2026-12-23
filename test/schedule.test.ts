@@ -10,7 +10,7 @@ const on = (date: string, o: ScheduleOptions = {}) => getSchedule({ ...o, date }
 const BRIEF: [string, string, string?][] = [
   ['epiphany', '2027-01-06'], ['orthodox-christmas', '2027-01-07'], ['ash-wednesday', '2027-02-10'], ['maundy-thursday', '2027-03-25'], ['good-friday', '2027-03-26'],
   ['easter', '2027-03-28'], ['orthodox-easter', '2027-05-02'], ['ascension', '2027-05-06'], ['pentecost', '2027-05-16'], ['christmas', '2027-12-25'],
-  ['makar-sankranti', '2027-01-15'], ['vasant-panchami', '2027-02-11'], ['maha-shivaratri', '2027-03-06'], ['holi', '2027-03-22', '2027-03-23'], ['ram-navami', '2027-04-15'],
+  ['new-year', '2026-12-31', '2027-01-01'], ['makar-sankranti', '2027-01-15'], ['vasant-panchami', '2027-02-11'], ['maha-shivaratri', '2027-03-06'], ['holi', '2027-03-22', '2027-03-23'], ['ram-navami', '2027-04-15'],
   ['hanuman-jayanti', '2027-04-20'], ['janmashtami', '2027-08-25'], ['navaratri', '2027-09-30'], ['diwali', '2027-10-29'],
   ['tu-bishvat', '2027-01-22', '2027-01-23'], ['purim', '2027-03-22', '2027-03-23'], ['passover', '2027-04-21', '2027-04-29'], ['shavuot', '2027-06-10', '2027-06-12'],
   ['rosh-hashanah', '2027-10-01', '2027-10-03'], ['yom-kippur', '2027-10-10', '2027-10-11'], ['sukkot', '2027-10-15', '2027-10-22'], ['shemini-atzeret', '2027-10-22', '2027-10-24'],
@@ -50,8 +50,9 @@ describe('rules', () => {
     const w = { from: '12-15', to: '01-10' };
     expect(['2027-12-14', '2027-12-15', '2028-01-10', '2028-01-11', '2030-01-01'].map((d) => snow(d, w))).toEqual([false, true, true, false, true]);
   });
+  it('shares the end of 2027 with Hanukkah', () => { expect(on('2027-12-31')).toEqual(['hanukkah', 'new-year']); expect(on('2027-01-01')).toEqual(['new-year']); expect(on('2027-01-02')).toEqual([]); });
   it('counts the nights of Hanukkah across the new year', () => {
-    const night = (date: string) => { const s = getSchedule({ date, events: { christmas: false } }); return bannerText(s, s.events[0]).detail; };
+    const night = (date: string) => { const s = getSchedule({ date, events: { christmas: false, 'new-year': false } }); return bannerText(s, s.events[0]).detail; };
     expect([night('2027-12-24'), night('2027-12-31'), night('2028-01-01')]).toEqual(['Hanukkah, night 1', 'Hanukkah, night 8', 'Hanukkah, night 8']);
   });
 });
