@@ -4,8 +4,10 @@ import type { DateRange, FestiveEvent, Motion, ParticleKind, Particles } from '.
 const P = (kind: ParticleKind, motion: Motion, count: number, size: [number, number], speed: [number, number], colors: string[], opacity = 0.9): Particles =>
   ({ kind, motion, count, size, speed, colors, opacity });
 const GOLD = ['#e8b93f', '#f3d37c'];
+/** Pink, yellow, green, blue, purple and orange. */
+const GULAL = ['#f0257f', '#f7bd00', '#2fb457', '#1e8fe6', '#9446d6', '#ff7a1a'];
 const twinkle = (count: number, colors = GOLD, opacity = 0.85) => P('sparkle', 'twinkle', count, [4, 11], [0, 0], colors, opacity);
-type Look = { solemn?: boolean; snow?: boolean; particles?: Particles[]; hang?: ArtName[]; left?: ArtName[]; right?: ArtName[]; row?: ArtName };
+type Look = { solemn?: boolean; snow?: boolean; particles?: Particles[]; hang?: ArtName[]; left?: ArtName[]; right?: ArtName[]; row?: ArtName; bursts?: FestiveEvent['bursts'] };
 const E = (religion: string, id: string, name: string, greeting: string, dates: DateRange[], look: Look): FestiveEvent => ({ id, name, religion, greeting, dates, ...look });
 
 export const SNOW: Particles[] = [P('soft', 'snow', 210, [1.8, 7.5], [16, 52], ['white'], 0.95)];
@@ -26,12 +28,12 @@ export const builtInEvents: FestiveEvent[] = [
  E('hindu', 'makar-sankranti', 'Makar Sankranti / Pongal', 'Happy Makar Sankranti and Pongal', ['2027-01-15'], {particles:[P('paper','fall',22,[3,6],[24,44],['#e2543f','#f3b63f','#2f7fb8','#2f9366'])],hang:['kite','kiteBlue','kiteGreen'],left:['pongal']}),
  E('hindu', 'vasant-panchami', 'Vasant Panchami', 'Happy Vasant Panchami', ['2027-02-11'], {particles:[P('petal','fall',46,[4,9],[20,42],['#f2c522','#f7dc6a'])],left:['mustard'],right:['mustard'],hang:['marigolds']}),
  E('hindu', 'maha-shivaratri', 'Maha Shivaratri', 'Blessed Maha Shivaratri', ['2027-03-06'], {particles:[twinkle(34,['#a9c1e8','#e8d9a8']),P('leaf','fall',9,[7,11],[14,26],['#4d8c50'])],hang:['crescent','bilva'],left:['diya'],right:['diya']}),
- E('hindu', 'holi', 'Holi', 'Happy Holi', [['2027-03-22', '2027-03-23']], {particles:[P('puff','drift',22,[45,115],[8,22],['#e0447f','#edb51f','#2fa394','#7a55b5','#ee7a2c'],.5),P('soft','fall',40,[2,4],[20,50],['#e0447f','#edb51f','#2fa394','#7a55b5'])],left:['colourBowls'],right:['colourBowls']}),
+ E('hindu', 'holi', 'Holi', 'Happy Holi', [['2027-03-22', '2027-03-23']], {bursts:'colour',particles:[P('puff','drift',8,[45,115],[8,22],GULAL,.4),P('teardrop','rain',34,[6,11],[34,82],GULAL)],left:['colourBowls'],right:['colourBowls']}),
  E('hindu', 'ram-navami', 'Ram Navami', 'Happy Ram Navami', ['2027-04-15'], {particles:[P('petal','fall',42,[5,9],[22,42],['#f08a1c','#f5b52e'])],hang:['marigolds','marigolds'],left:['lotus'],right:['diya']}),
  E('hindu', 'hanuman-jayanti', 'Hanuman Jayanti', 'Happy Hanuman Jayanti', ['2027-04-20'], {particles:[P('petal','fall',34,[4,8],[22,42],['#e5532d','#f08a1c'])],left:['flag'],right:['flag'],hang:['marigolds']}),
  E('hindu', 'janmashtami', 'Janmashtami', 'Happy Janmashtami', ['2027-08-25'], {particles:[twinkle(22,['#e8c55a','#58b3b6']),P('petal','fall',18,[5,9],[18,36],['#e58aaa','#2f8a62'])],hang:['feather','marigolds'],left:['flute'],right:['lotus']}),
  E('hindu', 'navaratri', 'Navaratri begins', 'Happy Navaratri', ['2027-09-30'], {particles:[P('paper','fall',36,[3,6],[24,48],['#c93d59','#f0b52e','#2d8b84','#8353a6'])],hang:['marigolds','marigolds'],left:['dandiya'],right:['diya']}),
- E('hindu', 'diwali', 'Diwali', 'Happy Diwali', ['2027-10-29'], {particles:[twinkle(38,['#f0b53e','#f7dc8a','#ee8a45']),P('soft','rise',26,[1.5,3.5],[16,36],['#f3a63c'])],row:'diya',hang:['marigolds','marigolds']}),
+ E('hindu', 'diwali', 'Diwali', 'Happy Diwali', ['2027-10-29'], {bursts:'fireworks',particles:[P('marigold','fall',34,[6,11],[24,52],['#ffc62e','#f5a800','#ff8a1f','#ee6a10']),P('soft','fall',36,[1.2,2.8],[14,34],['#f3a63c','#f7d27a']),twinkle(16,['#f0b53e','#f7dc8a','#ee8a45'])],row:'diya',hang:['marigolds','marigolds']}),
 
  E('jewish', 'tu-bishvat', 'Tu BiShvat', 'Happy Tu BiShvat', [['2027-01-22', '2027-01-23']], {particles:[P('flower','fall',26,[6,10],[18,34],['#f3b9c9','#f8dbe3'])],hang:['blossom'],left:['sapling'],right:['sapling']}),
  E('jewish', 'purim', 'Purim', 'Chag Purim sameach', [['2027-03-22', '2027-03-23']], {particles:[P('paper','fall',54,[3,7],[34,70],['#7d4aa0','#f1c84d','#e58a35','#3a9a9e'])],left:['mask'],right:['gragger'],hang:['star','star']}),

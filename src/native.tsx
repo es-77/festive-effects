@@ -82,7 +82,8 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 function Shape({ kind, size: s, color }: { kind: ParticleKind; size: number; color: string }) {
   const box = (w: number, h: number, extra?: ViewStyle) => <View style={[{ width: w, height: h, backgroundColor: color }, extra]} />;
   switch (kind) {
-    case 'petal': case 'leaf': case 'ember': return box(s * 1.4, s * 1.4, { borderTopLeftRadius: s * 1.4, borderBottomRightRadius: s * 1.4, borderTopRightRadius: s * 0.2, borderBottomLeftRadius: s * 0.2 });
+    case 'petal': case 'marigold': case 'leaf': case 'ember': return box(s * 1.4, s * 1.4, { borderTopLeftRadius: s * 1.4, borderBottomRightRadius: s * 1.4, borderTopRightRadius: s * 0.2, borderBottomLeftRadius: s * 0.2 });
+    case 'teardrop': return box(s * 1.2, s * 1.2, { borderRadius: s * 0.6, borderTopLeftRadius: s * 0.1, transform: [{ rotate: '45deg' }] });
     case 'paper': return box(s, s * 1.6);
     case 'drop': return box(1.5, s * 2, { borderRadius: 1 });
     // A slim diamond. Crossed bars would look like a Christian cross on other faiths' days.

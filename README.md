@@ -16,9 +16,9 @@
 
 | Diwali | Eid al-Fitr |
 | --- | --- |
-| ![Diwali effect: a row of lit lamps and hanging marigolds](docs/images/diwali.png) | ![Eid al-Fitr effect: lanterns, crescents and falling stars](docs/images/eid-al-fitr.png) |
+| ![Diwali effect: fireworks, falling marigold petals, hanging marigolds and a row of lit lamps](docs/images/diwali.png) | ![Eid al-Fitr effect: lanterns, crescents and falling stars](docs/images/eid-al-fitr.png) |
 | **Hanukkah** (one more candle each night) | **Holi** |
-| ![Hanukkah effect: a menorah with all candles lit](docs/images/hanukkah.png) | ![Holi effect: soft clouds of colour and bowls of coloured powder](docs/images/holi.png) |
+| ![Hanukkah effect: a menorah with all candles lit](docs/images/hanukkah.png) | ![Holi effect: bursts and splashes of colour, falling drops and bowls of coloured powder](docs/images/holi.png) |
 | **Easter** | **Good Friday** (solemn days stay quiet) |
 | ![Easter effect: painted eggs, a lily and falling petals](docs/images/easter.png) | ![Good Friday: a small banner and a single candle](docs/images/good-friday.png) |
 
@@ -173,6 +173,7 @@ Web only:
 | Option | Default | What it does |
 | --- | --- | --- |
 | `snowPile` | none | Snow and snowmen on an element (see below) |
+| `bursts` | `true` | Fireworks at Diwali and thrown colour at Holi (see below) |
 | `santa` | `false` | Santa's sleigh flying past (see below) |
 | `theme` | `'auto'` | `'light'` or `'dark'`, if the page colour is detected wrongly |
 | `remember` | `true` | Save the visitor's choice |
@@ -194,6 +195,17 @@ createFestiveEffects({ snowPile: { target: '#message', snowmen: false, makeRoom:
 `target` can be a selector, an element or a function, such as `() => ref.current`. The element gets extra top margin so the snowmen do not cover what is above it. Set `makeRoom: false` to stop that.
 
 In React Native, wrap the element: `<SnowPile SvgXml={SvgXml}><TextInput /></SnowPile>`.
+
+### Diwali fireworks and Holi colour
+
+At Diwali, fireworks go up about once a second above the falling marigold petals and the row of diyas. At Holi, bursts of gulal open among falling drops of colour. A tap or click anywhere adds one more. Your page stays visible, and its links, buttons and scrolling work as usual. To see them today, add `event="diwali"` or `event="holi"`.
+
+```jsx
+<FestiveEffects bursts={{ every: [2, 4], tap: false }} /> // calmer, and only on the timer
+<FestiveEffects bursts={false} /> // none
+```
+
+They stop with the "Turn off" button and are not shown to visitors who prefer reduced motion. Your own events can use them too: add `bursts: 'fireworks'` or `bursts: 'colour'`. They are not in the React Native version, which shows the petals, drops and decorations.
 
 ### Santa's sleigh
 

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b33">
+<title>Happy Diwali</title>
+<style>
+#scene *,.bar,.bar *{box-sizing:border-box}
+/* Only while the effects are on. Turned off, the page keeps its own look. */
+html:not(.off),html:not(.off) body{height:100%;margin:0;overflow:hidden;background:#0d0b33}
+#scene{position:fixed;inset:0;z-index:9998;background:linear-gradient(#080724 0%,#15104a 48%,#2c1a5e 78%,#47235c 100%);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.words{position:absolute;left:0;right:0;top:46%;transform:translateY(-50%);padding:0 20px;text-align:center;pointer-events:none}
+#scene h1{margin:0;font:600 clamp(3.1rem,11.5vw,8.5rem)/1 "Palatino Linotype",Palatino,"URW Palladio L","Book Antiqua",Georgia,serif;letter-spacing:-.015em;color:#ffe9b8;text-shadow:0 2px 3px #0d0b33,0 0 34px rgba(255,166,43,.6),0 0 90px rgba(255,120,20,.4)}
+#scene p{margin:18px 0 0;font:1.05rem/1.4 system-ui,sans-serif;color:#e3dcff;text-shadow:0 1px 6px #0d0b33;transition:opacity .8s}
+#scene p.done{opacity:0}
+.bar{position:fixed;z-index:9999;left:50%;bottom:calc(clamp(84px,min(17vw,27vh),128px) + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:9px 10px 9px 18px;border-radius:8px;background:#14242f;color:#f3f7f8;border:1px solid #ffffff30;font:15px/1.3 system-ui,sans-serif}
+.bar button{min-height:36px;padding:5px 12px;border:1px solid #ffffff45;border-radius:6px;background:none;color:inherit;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.bar button:hover{background:#ffffff1c}
+.bar button:focus-visible{outline:3px solid #ffb067;outline-offset:2px}
+.off .bar{left:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));transform:none;padding:4px}
+.off #scene{visibility:hidden}.off .bar span{display:none}
+@media (max-height:430px){.words{top:40%}#scene h1{font-size:clamp(2.6rem,17vh,4.5rem)}#scene p{margin-top:8px}.bar{padding:4px 5px 4px 14px}}
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas aria-hidden="true"></canvas>
+  <div class="words"><h1>Happy Diwali</h1><p>Tap anywhere to launch a firework</p></div>
+</div>
+<div class="bar"><span>Happy Diwali</span><button type="button">Turn off</button></div>
+<script>
+const SETTINGS = {
+  fireworkEvery: [0.8, 1.3], // seconds between automatic fireworks
+  petals: 46,                // on a laptop screen; scaled to the real size
+  sparks: 70,
+};
+const scene = document.getElementById('scene'), canvas = scene.querySelector('canvas'), g = canvas.getContext('2d');
+const button = document.querySelector('.bar button'), hint = scene.querySelector('p');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0];
+const COLOURS = ['#ff5c8a', '#ffb52e', '#5ce1e6', '#8dff8a', '#b88cff', '#ff7a3d', '#fff0b3', '#5aa2ff'];
+let W = 0, H = 0, dpr = 1, clock = 0, last = 0, raf = 0, nextLaunch = 0.3, on = true, playing = false; // on: the visitor's choice; playing: on, and motion is welcome
+let petals = [], sparks = [], rockets = [], bursts = [], diyaSize = 80, sky, bowl;
+
+function sprite(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w * 2; c.height = h * 2;
+  const x = c.getContext('2d');
+  x.scale(2, 2); draw(x);
+  return c;
+}
+const glow = (rgb) => sprite(64, 64, (x) => {
+  const r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(.25, `rgba(${rgb},.45)`); r.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = r; x.fillRect(0, 0, 64, 64);
+});
+const warmGlow = glow('255,170,60'), goldGlow = glow('255,214,120');
+const burstGlow = Object.fromEntries(COLOURS.map((c) => [c, glow([1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join())]));
+
+// One marigold petal: narrow at the base, ruffled at the tip
+const petalArt = [['#ffc62e', '#f08a00'], ['#ffdd55', '#f5a800'], ['#ff9a2b', '#e05a00'], ['#ff7a1a', '#c94400']].map(([light, deep]) => sprite(20, 24, (x) => {
+  x.scale(.5, .5);
+  const f = x.createLinearGradient(0, 4, 0, 46);
+  f.addColorStop(0, light); f.addColorStop(1, deep);
+  x.fillStyle = f;
+  x.beginPath(); x.moveTo(20, 46);
+  x.bezierCurveTo(10, 38, 2, 24, 5, 12);
+  x.quadraticCurveTo(8, 4, 13, 8); x.quadraticCurveTo(16, 1, 21, 6); x.quadraticCurveTo(26, 1, 28, 8); x.quadraticCurveTo(34, 5, 35, 13);
+  x.bezierCurveTo(37, 25, 30, 38, 20, 46); x.fill();
+  x.strokeStyle = deep; x.globalAlpha = .55; x.lineWidth = 1;
+  for (const d of [-7, 0, 7]) { x.beginPath(); x.moveTo(20, 42); x.quadraticCurveTo(20 + d * 1.2, 26, 20 + d, 13); x.stroke(); }
+}));
+
+function resize() {
+  const w = scene.clientWidth, h = scene.clientHeight, sx = W ? w / W : 1, sy = H ? h / H : 1;
+  W = w; H = h; dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  diyaSize = Math.max(50, Math.min(92, W / 8, H / 5));
+  const area = Math.max(.4, Math.min(1.7, W * H / 1e6));
+  for (const p of [...petals, ...sparks, ...bursts]) { p.x *= sx; p.y *= sy; }
+  const fit = (list, n, make) => { n = Math.round(n * area); list.length = Math.min(list.length, n); while (list.length < n) list.push(make()); };
+  fit(petals, SETTINGS.petals, () => { const near = Math.random(); return { x: rand(0, W), y: rand(0, H), s: 14 + near * 16, v: 26 + near * 38, a: rand(0, TAU), spin: rand(-.8, .8), f: rand(0, TAU), flip: rand(.8, 1.9), art: pick(petalArt) }; });
+  fit(sparks, SETTINGS.sparks, () => ({ x: rand(0, W), y: rand(0, H), s: rand(2.5, 7), v: rand(12, 34), f: rand(0, TAU), tw: rand(1.5, 3.5) }));
+  sky = sprite(W, H, (x) => {
+    for (let i = 0; i < 150 * area; i++) { x.globalAlpha = rand(.2, .8); x.fillStyle = pick(['#fff', '#d9d4ff', '#ffeccb']); x.beginPath(); x.arc(rand(0, W), rand(0, H * .8), rand(.4, 1.3), 0, TAU); x.fill(); }
+  });
+  // Clay lamp, drawn 100 wide
+  bowl = sprite(diyaSize, diyaSize * .5, (x) => {
+    x.scale(diyaSize / 100, diyaSize / 100);
+    let f = x.createLinearGradient(0, 8, 0, 48);
+    f.addColorStop(0, '#d9702f'); f.addColorStop(.5, '#a8431c'); f.addColorStop(1, '#5e1f12');
+    x.fillStyle = f; x.beginPath(); x.moveTo(4, 13); x.bezierCurveTo(10, 38, 30, 47, 50, 47); x.bezierCurveTo(70, 47, 90, 38, 96, 13); x.closePath(); x.fill();
+    x.fillStyle = '#e98a45'; x.beginPath(); x.ellipse(50, 13, 46, 9, 0, 0, TAU); x.fill();
+    f = x.createRadialGradient(50, 12, 2, 50, 13, 40); f.addColorStop(0, '#ffd36b'); f.addColorStop(.5, '#c96a1c'); f.addColorStop(1, '#6b2811');
+    x.fillStyle = f; x.beginPath(); x.ellipse(50, 13.5, 40, 6.2, 0, 0, TAU); x.fill();
+    x.fillStyle = '#ffd36b';
+    for (let i = -3; i <= 3; i++) { x.beginPath(); x.arc(50 + i * 11, 34 - i * i * .95, 2.1, 0, TAU); x.fill(); }
+    x.strokeStyle = '#ffd36b'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(11, 24); x.quadraticCurveTo(50, 35, 89, 24); x.stroke();
+  });
+  if (!playing) draw();
+}
+
+function burst(x, y, age = 0) {
+  const kind = pick(['round', 'round', 'ring', 'willow']), size = Math.max(.62, Math.min(1.15, Math.min(W, H) / 760));
+  const a = kind === 'willow' ? '#ffb52e' : pick(COLOURS), b = kind === 'willow' ? '#fff0b3' : pick(COLOURS), n = kind === 'ring' ? 56 : 96, stars = [];
+  for (let i = 0; i < n; i++) {
+    const z = rand(-1, 1), flat = Math.sqrt(1 - z * z), t = kind === 'ring' ? i / n * TAU : rand(0, TAU);
+    const v = (kind === 'ring' ? 330 : kind === 'willow' ? rand(170, 300) : rand(310, 350) * (i % 3 ? 1 : .55)) * size;
+    stars.push(kind === 'ring' ? [Math.cos(t) * v, Math.sin(t) * v * .55] : [Math.cos(t) * flat * v, Math.sin(t) * flat * v]);
+  }
+  bursts.push({ x, y, t: age, a, b, stars, size, life: kind === 'willow' ? 2.7 : 1.9, fall: kind === 'willow' ? 62 : 34 });
+}
+function launch(x, y, time) { rockets.push({ x, y, x0: x + rand(-40, 40), t: 0, time }); }
+
+function drawBurst(b) {
+  const fade = 1 - b.t / b.life, travel = (t) => (1 - Math.exp(-2.2 * t)) / 2.2;
+  const t0 = Math.max(0, b.t - .07 - .09 * b.t), d1 = travel(b.t), d0 = travel(t0), f1 = b.fall * b.t * b.t, f0 = b.fall * t0 * t0;
+  const r = 230 * b.size;
+  g.globalAlpha = .34 * fade; g.drawImage(burstGlow[b.a], b.x - r, b.y - r, r * 2, r * 2);
+  g.lineCap = 'round';
+  for (const half of [0, 1]) {
+    g.beginPath();
+    for (let i = half; i < b.stars.length; i += 2) { const [vx, vy] = b.stars[i]; g.moveTo(b.x + vx * d0, b.y + vy * d0 + f0); g.lineTo(b.x + vx * d1, b.y + vy * d1 + f1); }
+    g.strokeStyle = half ? b.b : b.a; g.lineWidth = 1.1 + 1.6 * fade; g.globalAlpha = Math.min(1, fade * 1.5); g.stroke();
+  }
+  g.fillStyle = '#fffbe8'; g.globalAlpha = Math.min(1, fade * 1.2); g.beginPath();
+  for (const [vx, vy] of b.stars) { const x = b.x + vx * d1, y = b.y + vy * d1 + f1; g.moveTo(x + 1.3, y); g.arc(x, y, 1.3 * fade + .2, 0, TAU); }
+  g.fill();
+}
+
+function drawDiyas() {
+  const s = diyaSize, n = Math.max(4, Math.floor(W / (s * 1.32))), gap = W / n, base = H - s * .16;
+  const floor = g.createLinearGradient(0, H - s * 1.1, 0, H);
+  floor.addColorStop(0, 'rgba(20,8,38,0)'); floor.addColorStop(.6, 'rgba(24,9,36,.8)'); floor.addColorStop(1, '#1c0a26');
+  g.globalAlpha = 1; g.fillStyle = floor; g.fillRect(0, H - s * 1.1, W, s * 1.1);
+  for (let i = 0; i < n; i++) {
+    const x = gap * (i + .5), top = base - s * .37, t = clock + i * 7.3;
+    const flick = Math.sin(t * 9) * .05 + Math.sin(t * 15.7) * .04 + Math.sin(t * 3.1) * .06, lean = (Math.sin(t * 2.3) + Math.sin(t * 5.9) * .5) * s * .035;
+    const h = s * .46 * (1 + flick), w = s * .115 * (1 - flick * .6);
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = .5 + flick; const r = s * .95; g.drawImage(warmGlow, x - r, top - h * .5 - r, r * 2, r * 2);
+    g.globalAlpha = .32 + flick; g.drawImage(warmGlow, x - s * .8, base - s * .08, s * 1.6, s * .34);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.drawImage(bowl, x - s / 2, base - s * .5, s, s * .5);
+    g.fillStyle = '#3a1a10'; g.fillRect(x - s * .014, top - s * .05, s * .028, s * .07);
+    for (const [k, colour] of [[1, '#ff8a1f'], [.74, '#ffc93d'], [.42, '#fffbe0']]) {
+      const fh = h * k, fw = w * k, by = top - s * .015;
+      g.fillStyle = colour; g.beginPath(); g.moveTo(x, by);
+      g.bezierCurveTo(x - fw * 1.5, by - fh * .16, x - fw * .95, by - fh * .56, x + lean * k, by - fh);
+      g.bezierCurveTo(x + fw * .95, by - fh * .56, x + fw * 1.5, by - fh * .16, x, by); g.fill();
+    }
+  }
+}
+
+function draw() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, W, H); g.drawImage(sky, 0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  bursts.forEach(drawBurst);
+  for (const r of rockets) {
+    const at = (t) => { const k = 1 - (1 - Math.max(0, t) / r.time) ** 2; return [r.x0 + (r.x - r.x0) * k, H - diyaSize * .5 + (r.y - H + diyaSize * .5) * k]; };
+    const [x, y] = at(r.t), [px, py] = at(r.t - .13);
+    g.globalAlpha = .8; g.strokeStyle = '#ffcf70'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
+    g.globalAlpha = 1; g.drawImage(goldGlow, x - 11, y - 11, 22, 22);
+  }
+  for (const p of sparks) { g.globalAlpha = .3 + .7 * Math.abs(Math.sin(p.f)); g.drawImage(goldGlow, p.x - p.s, p.y - p.s, p.s * 2, p.s * 2); }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = .95;
+  for (const p of petals) {
+    const x = p.x + Math.sin(p.f * .6) * 18;
+    g.save(); g.translate(x, p.y); g.rotate(p.a); g.scale(Math.cos(p.f) * .8 + (Math.cos(p.f) < 0 ? -.2 : .2), 1); g.drawImage(p.art, -p.s * .5, -p.s * .6, p.s, p.s * 1.2); g.restore();
+  }
+  drawDiyas();
+}
+
+function step(dt) {
+  clock += dt;
+  for (const p of petals) { p.y += p.v * dt; p.x += 5 * dt; p.a += p.spin * dt; p.f += p.flip * dt; if (p.y > H + 30) { p.y = -30; p.x = rand(-20, W); } if (p.x > W + 30) p.x = -30; }
+  for (const p of sparks) { p.y += p.v * dt; p.x += Math.sin(p.f * .5) * 8 * dt; p.f += p.tw * dt; if (p.y > H + 10) { p.y = -10; p.x = rand(0, W); } }
+  for (const r of rockets) if ((r.t += dt) >= r.time) burst(r.x, r.y);
+  rockets = rockets.filter((r) => r.t < r.time);
+  for (const b of bursts) b.t += dt;
+  bursts = bursts.filter((b) => b.t < b.life).slice(-14);
+  if ((nextLaunch -= dt) <= 0) { launch(rand(W * .1, W * .9), rand(H * .1, H * .36), rand(.65, .9)); nextLaunch = rand(...SETTINGS.fireworkEvery); }
+}
+function frame(now) { step(Math.min(.05, Math.max(0, (now - last) / 1000))); last = now; draw(); raf = requestAnimationFrame(frame); }
+
+function stillFireworks() { rockets = []; bursts = []; burst(W * .2, H * .2, .75); burst(W * .8, H * .17, .65); burst(W * .52, H * .15, .5); }
+
+const KEY = 'diwali-effects'; // where the visitor's choice is saved
+try { on = localStorage.getItem(KEY) !== 'off'; } catch { /* storage blocked */ }
+function start() {
+  playing = on && !calm.matches;
+  document.documentElement.classList.toggle('off', !on);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', on ? '#0d0b33' : '');
+  button.textContent = on ? 'Turn off' : 'Turn effects on';
+  cancelAnimationFrame(raf);
+  if (playing) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  else if (on) { stillFireworks(); draw(); }
+}
+button.addEventListener('click', () => {
+  on = !on;
+  try { on ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, 'off'); } catch { /* storage blocked */ }
+  start();
+});
+scene.addEventListener('pointerdown', (e) => {
+  if (!on) return;
+  hint.classList.add('done');
+  if (playing) { if (rockets.length < 12) launch(e.clientX, e.clientY, .4); }
+  else { burst(e.clientX, e.clientY, .7); bursts = bursts.slice(-8); draw(); } // no movement: the firework appears already open
+});
+calm.addEventListener('change', start);
+addEventListener('resize', resize);
+resize();
+start();
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { drawArt, drawSnowPile, type ArtName } from './art';
+import { Bursts, type BurstOptions } from './bursts';
 import { SNOW } from './events';
 import { Santa, type SantaOptions } from './santa';
 import { bannerText, getSchedule, untilTomorrow } from './schedule';
@@ -11,6 +12,7 @@ export { artNames, type ArtName } from './art';
 export { builtInEvents } from './events';
 export { getSchedule } from './schedule';
 export type { SantaOptions } from './santa';
+export type { BurstKind, BurstOptions } from './bursts';
 
 export interface SnowPileOptions {
   /** CSS selector, element, or function returning one (handy for refs). */
@@ -29,6 +31,11 @@ export interface FestiveOptions extends ScheduleOptions {
   /** Where decorations go. 'none' keeps only the moving particles. Default 'both'. */
   position?: 'both' | 'top' | 'bottom' | 'none';
   snowPile?: SnowPileOptions | string | null;
+  /**
+   * Fireworks at Diwali and throws of coloured powder at Holi, on a timer and where the visitor taps. Default true.
+   * Not shown to visitors who prefer reduced motion.
+   */
+  bursts?: boolean | BurstOptions;
   /**
    * Santa's sleigh crossing the screen now and then, at Christmas and with `winter` snow. Default false.
    * Not shown to visitors who prefer reduced motion.
@@ -111,6 +118,7 @@ class Renderer implements FestiveEffects {
   private decorKey = '';
   private bannerKey = '';
   private pile: { el: HTMLElement; target: HTMLElement; margin: string; room: boolean; width: number; ro?: ResizeObserver; key: string } | null = null;
+  private bursts: Bursts | null = null;
   private santa: { flight: Santa; options: FestiveOptions['santa'] } | null = null;
   private timers: Record<string, ReturnType<typeof setTimeout>> = {};
   private cleanups: (() => void)[] = [];
@@ -149,6 +157,7 @@ class Renderer implements FestiveEffects {
       if ('addEventListener' in scheme) this.listen(scheme, 'change', () => { this.readTheme(); this.wake(); });
     }
 
+    this.listenForTaps();
     this.measure();
     this.start();
   }
@@ -174,6 +183,7 @@ class Renderer implements FestiveEffects {
     this.removePile();
     this.removeSanta();
     this.groups.clear();
+    this.bursts = null;
     this.root.remove();
   }
 
@@ -235,6 +245,7 @@ class Renderer implements FestiveEffects {
     });
     this.root.style.zIndex = String(this.o.zIndex ?? 9999);
     this.root.classList.toggle('fe-still', this.still);
+    this.setBursts(ev);
     this.drawDecor(ev);
     this.drawBanner();
     this.drawPile();
@@ -279,7 +290,7 @@ class Renderer implements FestiveEffects {
     };
   }
   private wake() {
-    if (this.g && !document.hidden && !this.raf && this.groups.size) {
+    if (this.g && !document.hidden && !this.raf && (this.groups.size || this.bursts)) {
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
     }
@@ -293,6 +304,10 @@ class Renderer implements FestiveEffects {
     let fading = false;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    if (this.bursts) {
+      this.bursts.step(real);
+      if (this.bursts.done) this.bursts = null; else this.bursts.draw(g, this.dark);
+    }
     this.groups.forEach((G, k) => {
       G.a += Math.sign(G.to - G.a) * Math.min(Math.abs(G.to - G.a), real / 1.1);
       if (G.a !== G.to) fading = true;
@@ -337,8 +352,35 @@ class Renderer implements FestiveEffects {
         g.restore();
       }
     });
-    if (this.groups.size && (fading || !this.still)) this.raf = requestAnimationFrame(this.tick);
+    if (this.bursts || (this.groups.size && (fading || !this.still))) this.raf = requestAnimationFrame(this.tick);
   };
+
+  /* ----- fireworks and thrown colour ----- */
+  private setBursts(ev: ActiveEvent | null) {
+    const option = this.o.bursts ?? true, kind = option && !this.still ? ev?.event.bursts : undefined;
+    if (!kind) { if (this.bursts) this.bursts.active = false; return; }
+    if (this.bursts?.kind !== kind) this.bursts = new Bursts(kind, () => ({ w: this.w, h: this.h }));
+    this.bursts.active = true;
+    this.bursts.options = typeof option === 'object' ? option : {};
+    this.bursts.intensity = this.o.intensity ?? 1;
+  }
+  /** Taps are only watched, never stopped, so links and buttons work as usual. Scrolling and dragging do not count. */
+  private listenForTaps() {
+    let down: { x: number; y: number; at: number } | null = null;
+    const start = (e: Event) => { const p = e as PointerEvent; down = p.isPrimary === false || p.button > 0 ? null : { x: p.clientX, y: p.clientY, at: e.timeStamp }; };
+    const end = (e: Event) => {
+      const p = e as PointerEvent, from = down;
+      down = null;
+      if (!from || !this.bursts || e.timeStamp - from.at > 600 || Math.hypot(p.clientX - from.x, p.clientY - from.y) > 10 || this.banner.contains(e.target as Node)) return;
+      const box = this.root.getBoundingClientRect(), x = p.clientX - box.left, y = p.clientY - box.top;
+      if (x >= 0 && y >= 0 && x <= this.w && y <= this.h) this.bursts.tap(x, y);
+    };
+    const cancel = () => { down = null; }, how = { capture: true, passive: true };
+    for (const [type, fn] of [['pointerdown', start], ['pointerup', end], ['pointercancel', cancel]] as const) {
+      window.addEventListener(type, fn, how);
+      this.cleanups.push(() => window.removeEventListener(type, fn, how));
+    }
+  }
 
   /* ----- decorations ----- */
   private drawDecor(active: ActiveEvent | null) {

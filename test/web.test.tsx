@@ -5,6 +5,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import '@angular/compiler';
 import { createApplication } from '@angular/platform-browser';
 import { createFestiveEffects, type FestiveEffects as Controller } from '../src/index';
+import { Bursts } from '../src/bursts';
 import { flightPath } from '../src/santa';
 import { FestiveEffects as ReactEffects } from '../src/react';
 import { FestiveEffects as VueEffects } from '../src/vue';
@@ -123,6 +124,51 @@ describe('santa', () => {
       const p = flightPath(w, h, { clearTop: 72, clearBottom: 190 }), height = p.width * 470 / 1215;
       expect(p.y).toBeGreaterThan(72); expect(p.y + p.climb + height).toBeLessThan(h - 180);
     }
+  });
+});
+
+describe('bursts', () => {
+  const size = () => ({ w: 1000, h: 700 });
+  const run = (b: Bursts, seconds: number) => { for (let i = 0; i < seconds * 50; i++) b.step(0.02); };
+  const press = (x: number, y: number, to = [x, y], on: EventTarget = document.body) => {
+    on.dispatchEvent(new MouseEvent('pointerdown', { clientX: x, clientY: y, bubbles: true })); on.dispatchEvent(new MouseEvent('pointerup', { clientX: to[0], clientY: to[1], bubbles: true }));
+  };
+  let tap: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    tap = vi.spyOn(Bursts.prototype, 'tap');
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0 } as DOMRect);
+  });
+  afterEach(() => { vi.restoreAllMocks(); delete (window as any).matchMedia; });
+
+  it('launches fireworks on its own, about one a second', () => {
+    const b = new Bursts('fireworks', size); let seen = 0; const all = new Set<object>();
+    for (let i = 0; i < 500; i++) { b.step(0.02); b.fireworks.forEach((f) => all.add(f)); seen = Math.max(seen, b.fireworks.length); }
+    expect(all.size).toBeGreaterThanOrEqual(7); expect(all.size).toBeLessThanOrEqual(13); expect(seen).toBeLessThan(6);
+  });
+  it('never goes off faster than about twice a second, whatever the options', () => {
+    const b = new Bursts('colour', size); b.options = { every: [0, 0] }; b.intensity = 2; const all = new Set<object>();
+    for (let i = 0; i < 500; i++) { b.step(0.02); b.puffs.forEach((p) => all.add(p)); } expect(all.size).toBeLessThanOrEqual(23);
+  });
+  it('sends a rocket to the tap, and throws a splash of colour', () => {
+    const f = new Bursts('fireworks', size); f.options = { every: [99, 99] }; f.step(0.7); f.rockets = []; f.tap(300, 200); run(f, 0.5); expect(f.fireworks[0]).toMatchObject({ x: 300, y: 200 });
+    const h = new Bursts('colour', size); h.tap(300, 200); expect(h.splats[0]).toMatchObject({ x: 300, y: 200 }); expect(h.puffs).toHaveLength(2); run(h, 4); expect(h.splats).toHaveLength(0);
+    h.options = { tap: false }; h.tap(1, 1); expect(h.splats).toHaveLength(0);
+  });
+  it('fades out and finishes when stopped', () => {
+    const b = new Bursts('colour', size); run(b, 2); b.active = false; expect(b.done).toBe(false); run(b, 1.2); expect(b.done).toBe(true); b.tap(1, 1); expect(b.splats).toHaveLength(0);
+  });
+  it('adds one where the page is tapped, but not for scrolls, the off button or other events', () => {
+    const clicked = vi.fn(), link = document.body.appendChild(document.createElement('button')); link.addEventListener('pointerup', clicked);
+    c = createFestiveEffects({ event: 'diwali' });
+    press(200, 150, [200, 150], link); expect(tap).toHaveBeenLastCalledWith(200, 150); expect(clicked).toHaveBeenCalledOnce();
+    press(200, 150, [200, 90]); press(5, 5, [5, 5], button()); expect(tap).toHaveBeenCalledTimes(1);
+    c.update({ event: 'easter' }); const before = tap.mock.results.length; press(200, 150); expect(tap.mock.results.length - before).toBeLessThanOrEqual(1);
+    c.destroy(); const after = tap.mock.calls.length; press(200, 150); expect(tap).toHaveBeenCalledTimes(after);
+  });
+  it('can be switched off, and respects reduced motion', () => {
+    c = createFestiveEffects({ event: 'holi', bursts: false }); press(200, 150); expect(tap).not.toHaveBeenCalled(); c.destroy();
+    (window as any).matchMedia = (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} });
+    c = createFestiveEffects({ event: 'holi' }); press(200, 150); expect(tap).not.toHaveBeenCalled();
   });
 });
 

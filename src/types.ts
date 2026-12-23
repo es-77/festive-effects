@@ -1,6 +1,7 @@
 import type { ArtName } from './art';
+import type { BurstKind } from './bursts';
 
-export type ParticleKind = 'soft' | 'puff' | 'petal' | 'leaf' | 'flower' | 'sparkle' | 'star' | 'paper' | 'drop' | 'ember';
+export type ParticleKind = 'soft' | 'puff' | 'petal' | 'leaf' | 'flower' | 'sparkle' | 'star' | 'paper' | 'drop' | 'ember' | 'marigold' | 'teardrop';
 export type Motion = 'snow' | 'fall' | 'rise' | 'twinkle' | 'drift' | 'rain';
 
 export interface Particles {
@@ -31,6 +32,8 @@ export interface FestiveEvent {
   solemn?: boolean;
   snow?: boolean;
   particles?: Particles[];
+  /** Fireworks, or throws of coloured powder. Web only. */
+  bursts?: BurstKind;
   /** Artwork hanging from the top. */
   hang?: ArtName[];
   /** Artwork in the bottom corners. */

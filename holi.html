@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff8e8">
+<title>Happy Holi</title>
+<style>
+#scene *,.bar,.bar *{box-sizing:border-box}
+/* Only while the effects are on. Turned off, the page keeps its own look. */
+html:not(.off),html:not(.off) body{height:100%;margin:0;overflow:hidden;background:#fff8e8}
+#scene{position:fixed;inset:0;z-index:9998;background:#fff8e8;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.words{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);padding:0 20px;text-align:center;pointer-events:none;color:#431042}
+#scene h1{margin:0;font:800 clamp(3.4rem,13.5vw,10rem)/1 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Nunito,Quicksand,Ubuntu,system-ui,sans-serif;letter-spacing:-.035em;-webkit-text-stroke:.13em #fff8e8;paint-order:stroke fill}
+#scene p{display:inline-block;margin:16px 0 0;padding:6px 16px;border-radius:20px;background:#fff8e8e6;font:1.05rem/1.4 system-ui,sans-serif;transition:opacity .8s}
+#scene p.done{opacity:0}
+.bar{position:fixed;z-index:9999;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:9px 10px 9px 18px;border-radius:8px;background:#14242f;color:#f3f7f8;border:1px solid #ffffff30;font:15px/1.3 system-ui,sans-serif}
+.bar button{min-height:36px;padding:5px 12px;border:1px solid #ffffff45;border-radius:6px;background:none;color:inherit;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.bar button:hover{background:#ffffff1c}
+.bar button:focus-visible{outline:3px solid #ffb067;outline-offset:2px}
+.off .bar{left:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));transform:none;padding:4px}
+.off #scene{visibility:hidden}.off .bar span{display:none}
+@media (max-height:430px){#scene h1{font-size:clamp(3rem,24vh,6rem)}#scene p{margin-top:8px}}
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas aria-hidden="true"></canvas>
+  <div class="words"><h1>Happy Holi</h1><p>Tap anywhere to throw colour</p></div>
+</div>
+<div class="bar"><span>Happy Holi</span><button type="button">Turn off</button></div>
+<script>
+const SETTINGS = {
+  powderEvery: [0.9, 1.6], // seconds between automatic bursts of gulal
+  drops: 42,               // on a laptop screen; scaled to the real size
+};
+const scene = document.getElementById('scene'), canvas = scene.querySelector('canvas'), g = canvas.getContext('2d');
+const button = document.querySelector('.bar button'), hint = scene.querySelector('p');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.random() * a.length | 0];
+const COLOURS = ['#f0257f', '#ffc400', '#2fb457', '#1e8fe6', '#9446d6', '#ff7a1a']; // pink, yellow, green, blue, purple, orange
+let W = 0, H = 0, dpr = 1, last = 0, raf = 0, nextPuff = 0, lastColour = '', on = true, playing = false; // on: the visitor's choice; playing: on, and motion is welcome
+let drops = [], puffs = [], splats = [];
+
+function sprite(size, draw) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'));
+  return c;
+}
+const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
+// Uneven clouds of powder with visible grains, two per colour
+const powder = Object.fromEntries(COLOURS.map((c) => [c, [0, 1].map(() => sprite(256, (x) => {
+  for (let i = 0; i < 26; i++) {
+    const a = rand(0, TAU), d = rand(0, 68), r = rand(22, 58), px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d, f = x.createRadialGradient(px, py, 0, px, py, r);
+    f.addColorStop(0, rgba(c, .2)); f.addColorStop(1, rgba(c, 0));
+    x.fillStyle = f; x.fillRect(0, 0, 256, 256);
+  }
+  x.fillStyle = c;
+  for (let i = 0; i < 520; i++) { const a = rand(0, TAU), d = 122 * Math.sqrt(Math.random()); x.globalAlpha = rand(.15, .6) * (1 - d / 128); x.fillRect(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 1.6, 1.6); }
+}))]));
+const dropArt = Object.fromEntries(COLOURS.map((c) => [c, sprite(64, (x) => {
+  x.fillStyle = c; x.beginPath(); x.moveTo(32, 3); x.bezierCurveTo(36, 17, 49, 27, 49, 42); x.arc(32, 42, 17, 0, Math.PI); x.bezierCurveTo(15, 27, 28, 17, 32, 3); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.ellipse(25, 41, 3.4, 7.5, .35, 0, TAU); x.fill();
+})]));
+const newColour = () => { let c; do c = pick(COLOURS); while (c === lastColour); return lastColour = c; };
+const scale = () => Math.max(.6, Math.min(1.25, Math.min(W, H) / 720));
+
+function resize() {
+  const w = scene.clientWidth, h = scene.clientHeight, sx = W ? w / W : 1, sy = H ? h / H : 1;
+  W = w; H = h; dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  for (const p of [...drops, ...puffs, ...splats]) { p.x *= sx; p.y *= sy; }
+  const n = Math.round(SETTINGS.drops * Math.max(.45, Math.min(1.7, W * H / 1e6)));
+  drops.length = Math.min(drops.length, n);
+  while (drops.length < n) { const near = Math.random(); drops.push({ x: rand(0, W), y: rand(0, H), s: 13 + near * 21, v: 34 + near * 52, f: rand(0, TAU), art: dropArt[COLOURS[drops.length % 6]] }); }
+  if (!playing) draw();
+}
+
+function puff(x, y, c, size = 1, age = 0) {
+  const s = scale() * size, clouds = [], grains = [];
+  for (let i = 0; i < 8; i++) { const a = rand(0, TAU), d = i ? rand(35, 125) * s : 0; clouds.push({ dx: Math.cos(a) * d, dy: Math.sin(a) * d * .8, r: rand(90, 140) * s, turn: rand(0, TAU), spin: rand(-.25, .25), art: pick(powder[c]) }); }
+  for (let i = 0; i < 70; i++) { const a = rand(0, TAU), d = rand(60, 260) * s; grains.push([Math.cos(a) * d, Math.sin(a) * d * .85, rand(.7, 2.3)]); }
+  puffs.push({ x, y, c, t: age, life: rand(3.8, 5), clouds, grains });
+}
+// A splat: a wobbly blob with thrown fingers, and loose droplets around it
+function splat(x, y, c, age = 0) {
+  const s = scale(), n = 13 + (Math.random() * 5 | 0), path = new Path2D(), pts = [], turn = rand(0, TAU), at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i + rand(-.22, .22)) / n * TAU, w = TAU / n, reach = (Math.random() < .55 ? rand(78, 132) : rand(56, 72)) * s, neck = rand(.1, .15);
+    pts.push(at(a - w * .42, rand(39, 47) * s), at(a - w * neck, reach * .82), at(a, reach), at(a + w * neck, reach * .82));
+    if (reach > 85 * s) { const [px, py] = at(a, reach * .95), r = rand(6, 11) * s; path.moveTo(px + r, py); path.arc(px, py, r, 0, TAU); }
+  }
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  path.moveTo(...mid(pts.at(-1), pts[0]));
+  pts.forEach((p, i) => path.quadraticCurveTo(...p, ...mid(p, pts[(i + 1) % pts.length])));
+  const bits = Array.from({ length: 24 }, () => { const [dx, dy] = at(rand(0, TAU), rand(105, 215) * s); return [dx, dy, rand(1.8, 8) * s]; });
+  splats.push({ x, y, c, t: age, life: 5, path, bits });
+}
+function throwColour(x, y, age = 0) { const c = newColour(); splat(x, y, c, age); puff(x, y, c, .95, age); puff(x + rand(-50, 50), y + rand(-50, 50), newColour(), .6, age); }
+
+function draw() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+  for (const p of puffs) {
+    const open = 1 - Math.exp(-2.6 * p.t), fade = Math.min(1, p.t * 7) * Math.max(0, 1 - p.t / p.life) ** 1.3, sink = p.t * p.t * 3;
+    for (const c of p.clouds) {
+      const r = c.r * (.25 + .75 * open + p.t * .06);
+      g.save(); g.globalAlpha = .68 * fade; g.translate(p.x + c.dx * open, p.y + c.dy * open + sink); g.rotate(c.turn + c.spin * p.t); g.drawImage(c.art, -r, -r, r * 2, r * 2); g.restore();
+    }
+    g.globalAlpha = .75 * fade; g.fillStyle = p.c; g.beginPath();
+    for (const [dx, dy, r] of p.grains) { const x = p.x + dx * open, y = p.y + dy * open + sink * 2.5; g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
+    g.fill();
+  }
+  for (const s of splats) {
+    const open = 1 - Math.exp(-11 * s.t);
+    g.save(); g.translate(s.x, s.y); g.globalAlpha = .9 * Math.min(1, (s.life - s.t) / 2.2); g.fillStyle = s.c;
+    g.beginPath(); for (const [dx, dy, r] of s.bits) { g.moveTo(dx * open + r, dy * open); g.arc(dx * open, dy * open, r, 0, TAU); } g.fill();
+    g.scale(.15 + .85 * open, .15 + .85 * open); g.fill(s.path); g.restore();
+  }
+  g.globalAlpha = .92;
+  for (const p of drops) g.drawImage(p.art, p.x + Math.sin(p.f) * 9 - p.s / 2, p.y - p.s / 2, p.s, p.s);
+}
+
+function step(dt) {
+  for (const p of drops) { p.y += p.v * dt; p.f += .8 * dt; if (p.y > H + 30) { p.y = -30; p.x = rand(0, W); } }
+  for (const p of [...puffs, ...splats]) p.t += dt;
+  puffs = puffs.filter((p) => p.t < p.life).slice(-16);
+  splats = splats.filter((s) => s.t < s.life).slice(-12);
+  if ((nextPuff -= dt) <= 0) { puff(rand(W * .04, W * .96), rand(H * .06, H * .94), newColour(), rand(.8, 1.3)); nextPuff = rand(...SETTINGS.powderEvery); }
+}
+function frame(now) { step(Math.min(.05, Math.max(0, (now - last) / 1000))); last = now; draw(); raf = requestAnimationFrame(frame); }
+
+function stillPowder() { puffs = []; splats = []; [[.14, .2], [.5, .13], [.86, .24], [.12, .8], [.52, .88], [.88, .78]].forEach(([x, y], i) => puff(W * x, H * y, COLOURS[i], 1.1, .9)); }
+
+const KEY = 'holi-effects'; // where the visitor's choice is saved
+try { on = localStorage.getItem(KEY) !== 'off'; } catch { /* storage blocked */ }
+function start() {
+  playing = on && !calm.matches;
+  document.documentElement.classList.toggle('off', !on);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', on ? '#fff8e8' : '');
+  button.textContent = on ? 'Turn off' : 'Turn effects on';
+  cancelAnimationFrame(raf);
+  if (playing) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  else if (on) { stillPowder(); draw(); }
+}
+button.addEventListener('click', () => {
+  on = !on;
+  try { on ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, 'off'); } catch { /* storage blocked */ }
+  start();
+});
+scene.addEventListener('pointerdown', (e) => {
+  if (!on) return;
+  hint.classList.add('done');
+  throwColour(e.clientX, e.clientY, playing ? 0 : .8);
+  if (!playing) { splats = splats.slice(-8); puffs = puffs.slice(-20); draw(); } // no movement: the splash appears already open
+});
+calm.addEventListener('change', start);
+addEventListener('resize', resize);
+resize();
+start();
+</script>
+</body>
+</html>
