@@ -5,6 +5,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import '@angular/compiler';
 import { createApplication } from '@angular/platform-browser';
 import { createFestiveEffects, type FestiveEffects as Controller } from '../src/index';
+import { flightPath } from '../src/santa';
 import { FestiveEffects as ReactEffects } from '../src/react';
 import { FestiveEffects as VueEffects } from '../src/vue';
 import { FESTIVE_EFFECTS, provideFestiveEffects } from '../src/angular';
@@ -65,6 +66,63 @@ describe('core', () => {
     c = createFestiveEffects({ event: 'christmas', position: 'top' }); expect(all('.fe-hang')).toBeGreaterThan(0); expect(all('.fe-floor')).toBe(0);
     c.update({ position: 'none' }); expect(all('.fe-decor.fe-on')).toBe(0);
     c.destroy(); expect(all('.fe-root')).toBe(0);
+  });
+});
+
+describe('santa', () => {
+  type Fake = { frames: any[]; options: any; onfinish?: () => void; cancel: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn> };
+  let made: Fake[];
+  const loaded = async () => { await import('../src/santa-art'); await vi.advanceTimersByTimeAsync(0); };
+  const crossings = () => made.filter((a) => String(a.frames[0].transform).startsWith('translateX'));
+  beforeEach(() => {
+    vi.useFakeTimers(); made = [];
+    (Element.prototype as any).animate = (frames: any[], options: any) => { const a: Fake = { frames, options, cancel: vi.fn(), pause: vi.fn(), play: vi.fn() }; made.push(a); return a; };
+  });
+  afterEach(() => { delete (Element.prototype as any).animate; delete (window as any).matchMedia; });
+
+  it('is off by default, and only comes at Christmas or with winter snow', () => {
+    const shown = (o: object) => { c?.destroy(); c = createFestiveEffects(o); return all('.fe-santa'); };
+    expect(shown({ event: 'christmas' })).toBe(0);
+    expect(shown({ event: 'christmas', santa: true })).toBe(1); expect(shown({ event: 'winter', santa: true })).toBe(1);
+    expect(shown({ event: 'diwali', santa: true })).toBe(0); expect(shown({ date: '2027-07-20', santa: true })).toBe(0);
+  });
+  it('waits, crosses, pauses, then comes back from the other side', async () => {
+    c = createFestiveEffects({ event: 'christmas', santa: { delay: 3, duration: [10, 10], pause: [20, 20] } }); await loaded();
+    expect($('.fe-santa img')!.getAttribute('src')).toMatch(/^data:image\/svg/);
+    vi.advanceTimersByTime(2900); expect(made).toHaveLength(0);
+    vi.advanceTimersByTime(200); expect(crossings()).toHaveLength(1); expect(crossings()[0]!.options.duration).toBe(10_000); expect(crossings()[0]!.frames[0].transform).toContain('(-');
+    crossings()[0]!.onfinish!();
+    vi.advanceTimersByTime(19_900); expect(crossings()).toHaveLength(1);
+    vi.advanceTimersByTime(200); expect(crossings()).toHaveLength(2); expect(crossings()[1]!.frames[1].transform).toContain('(-');
+  });
+  it('stops with the off button, with changed options and on destroy', async () => {
+    c = createFestiveEffects({ event: 'christmas', santa: true }); await loaded(); vi.advanceTimersByTime(4100); expect(crossings()).toHaveLength(1);
+    c.update({ intensity: 0.5 }); expect(crossings()[0]!.cancel).not.toHaveBeenCalled();
+    button().click(); expect(all('.fe-santa')).toBe(0); expect(crossings()[0]!.cancel).toHaveBeenCalled();
+    button().click(); expect(all('.fe-santa')).toBe(1); c.update({ santa: false }); expect(all('.fe-santa')).toBe(0);
+    c.update({ santa: true }); c.destroy(); await vi.advanceTimersByTimeAsync(60_000); expect(crossings()).toHaveLength(1);
+  });
+  it('keeps flying when events that share the date take turns', async () => {
+    c = createFestiveEffects({ date: '2027-12-25', turnSeconds: 5, santa: true }); expect(c.getSchedule().events.length).toBeGreaterThan(1);
+    await loaded(); vi.advanceTimersByTime(12_000); expect(crossings()).toHaveLength(1); expect(crossings()[0]!.cancel).not.toHaveBeenCalled();
+  });
+  it('only flies while its section is on screen', async () => {
+    const hero = document.body.appendChild(document.createElement('div')); hero.id = 'hero'; let bottom = 500;
+    hero.getBoundingClientRect = () => ({ top: bottom - 500, bottom }) as DOMRect;
+    c = createFestiveEffects({ event: 'christmas', santa: { section: '#hero' } }); await loaded(); vi.advanceTimersByTime(4100); expect(crossings()).toHaveLength(1);
+    bottom = -10; vi.advanceTimersByTime(1100); expect(all('.fe-santa.fe-on')).toBe(0); expect(crossings()[0]!.cancel).toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000); expect(crossings()).toHaveLength(1);
+    bottom = 500; vi.advanceTimersByTime(4600); expect(crossings()).toHaveLength(2);
+  });
+  it('is not shown to visitors who prefer reduced motion', () => {
+    (window as any).matchMedia = (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} });
+    c = createFestiveEffects({ event: 'christmas', santa: true }); expect(all('.fe-santa')).toBe(0);
+  });
+  it('stays between the navigation and the heading on every screen', () => {
+    for (const [w, h] of [[1440, 900], [1280, 720], [820, 1180], [390, 844], [844, 390], [667, 375]] as const) {
+      const p = flightPath(w, h, { clearTop: 72, clearBottom: 190 }), height = p.width * 470 / 1215;
+      expect(p.y).toBeGreaterThan(72); expect(p.y + p.climb + height).toBeLessThan(h - 180);
+    }
   });
 });
 

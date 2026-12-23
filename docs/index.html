@@ -40,7 +40,7 @@ a{color:var(--accent)}:focus-visible{outline:3px solid #d9803a;outline-offset:2p
   $('event').append(new Option('Automatic (by date)', ''));
   for (const [name, list] of Object.entries(groups)) { const g = document.createElement('optgroup'); g.label = name; for (const e of list) g.append(new Option(e.name, e.id)); $('event').append(g); }
   $('event').value = 'christmas';
-  const fx = createFestiveEffects({ event: 'christmas', snowPile: '#note' });
+  const fx = createFestiveEffects({ event: 'christmas', snowPile: '#note', santa: true });
   $('event').onchange = () => fx.update({ event: $('event').value, date: $('date').value || undefined });
   $('date').onchange = () => { $('event').value = ''; fx.update({ event: '', date: $('date').value || undefined }); };
   $('theme').onchange = () => { document.documentElement.dataset.theme = $('theme').value; };

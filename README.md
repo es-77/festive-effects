@@ -173,6 +173,7 @@ Web only:
 | Option | Default | What it does |
 | --- | --- | --- |
 | `snowPile` | none | Snow and snowmen on an element (see below) |
+| `santa` | `false` | Santa's sleigh flying past (see below) |
 | `theme` | `'auto'` | `'light'` or `'dark'`, if the page colour is detected wrongly |
 | `remember` | `true` | Save the visitor's choice |
 | `container` | page | Draw inside one positioned element |
@@ -193,6 +194,35 @@ createFestiveEffects({ snowPile: { target: '#message', snowmen: false, makeRoom:
 `target` can be a selector, an element or a function, such as `() => ref.current`. The element gets extra top margin so the snowmen do not cover what is above it. Set `makeRoom: false` to stop that.
 
 In React Native, wrap the element: `<SnowPile SvgXml={SvgXml}><TextInput /></SnowPile>`.
+
+### Santa's sleigh
+
+Santa and four reindeer cross the screen every so often. He is off until you ask for him:
+
+```jsx
+<FestiveEffects santa />
+```
+
+He flies on Dec 25 and Jan 7, and on your `winter` dates when no other event is showing. To see him today, add `event="christmas"`.
+
+Pass an object to change how he flies. Times are in seconds:
+
+```jsx
+<FestiveEffects
+  santa={{
+    delay: 4, // before the first flight
+    duration: [12, 15], // one crossing, random between the two
+    pause: [15, 25], // between flights
+    direction: 'alternate', // or 'ltr', 'rtl'
+    altitude: [0.13, 0.22], // height, as a fraction of the screen from the top
+    clearTop: 72, // pixels kept free for your navigation
+    clearBottom: 200, // pixels kept free for a heading near the bottom (default 0)
+    section: '#hero', // only while this element is on screen (default: always)
+  }}
+/>
+```
+
+He flies in front of the snow, never blocks clicks, stops with the "Turn off" button, and is not shown to visitors who prefer reduced motion. Effects are drawn over your page, so set `zIndex` below your navigation's to keep it in front of him. The artwork (about 7 KB compressed) is a separate file that loads only when Santa is on; the `<script>` version always includes it. It is a `data:` image, so a strict Content Security Policy needs `img-src data:`. Santa is not in the React Native version.
 
 ### Dates for later years
 

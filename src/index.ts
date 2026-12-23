@@ -1,5 +1,6 @@
 import { drawArt, drawSnowPile, type ArtName } from './art';
 import { SNOW } from './events';
+import { Santa, type SantaOptions } from './santa';
 import { bannerText, getSchedule, untilTomorrow } from './schedule';
 import { drawSprite } from './sprites';
 import { CSS } from './styles';
@@ -9,6 +10,7 @@ export * from './types';
 export { artNames, type ArtName } from './art';
 export { builtInEvents } from './events';
 export { getSchedule } from './schedule';
+export type { SantaOptions } from './santa';
 
 export interface SnowPileOptions {
   /** CSS selector, element, or function returning one (handy for refs). */
@@ -27,6 +29,11 @@ export interface FestiveOptions extends ScheduleOptions {
   /** Where decorations go. 'none' keeps only the moving particles. Default 'both'. */
   position?: 'both' | 'top' | 'bottom' | 'none';
   snowPile?: SnowPileOptions | string | null;
+  /**
+   * Santa's sleigh crossing the screen now and then, at Christmas and with `winter` snow. Default false.
+   * Not shown to visitors who prefer reduced motion.
+   */
+  santa?: boolean | SantaOptions;
   /** Page background. 'auto' reads the page colour. */
   theme?: 'auto' | 'light' | 'dark';
   /** Show the greeting. Default true. Solemn days show only this, plus a very quiet effect. */
@@ -104,6 +111,7 @@ class Renderer implements FestiveEffects {
   private decorKey = '';
   private bannerKey = '';
   private pile: { el: HTMLElement; target: HTMLElement; margin: string; room: boolean; width: number; ro?: ResizeObserver; key: string } | null = null;
+  private santa: { flight: Santa; options: FestiveOptions['santa'] } | null = null;
   private timers: Record<string, ReturnType<typeof setTimeout>> = {};
   private cleanups: (() => void)[] = [];
   private motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -124,6 +132,7 @@ class Renderer implements FestiveEffects {
     this.listen(document, 'visibilitychange', () => {
       this.root.classList.toggle('fe-paused', document.hidden);
       this.pile?.el.classList.toggle('fe-paused', document.hidden);
+      this.santa?.flight.hold(document.hidden);
       if (!document.hidden) { this.checkDate(); this.wake(); }
     });
     if (this.motion && 'addEventListener' in this.motion) this.listen(this.motion, 'change', () => { this.groups.forEach((g) => { g.ps = []; this.fill(g); }); this.render(); });
@@ -163,6 +172,7 @@ class Renderer implements FestiveEffects {
     Object.values(this.timers).forEach((t) => clearTimeout(t));
     this.cleanups.forEach((f) => f());
     this.removePile();
+    this.removeSanta();
     this.groups.clear();
     this.root.remove();
   }
@@ -228,6 +238,7 @@ class Renderer implements FestiveEffects {
     this.drawDecor(ev);
     this.drawBanner();
     this.drawPile();
+    this.drawSanta();
     this.wake();
   }
 
@@ -404,6 +415,16 @@ class Renderer implements FestiveEffects {
       if (hadFocus) button.focus({ preventScroll: true });
     }
   }
+
+  /* ----- Santa: keeps flying while events that share the date take turns ----- */
+  private drawSanta() {
+    const { events, snow } = this.schedule, options = this.o.santa;
+    const christmas = events.some((e) => e.event.id === 'christmas' || e.event.id === 'orthodox-christmas');
+    const wanted = !!options && this.isOn() && !this.still && (christmas || (snow && !events.length));
+    if (this.santa && (!wanted || !same(this.santa.options, options))) this.removeSanta();
+    if (wanted && !this.santa) this.santa = { options, flight: new Santa(this.root, () => ({ w: this.w, h: this.h }), options === true ? {} : options) };
+  }
+  private removeSanta() { this.santa?.flight.destroy(); this.santa = null; }
 
   /* ----- snow pile: sits beside the target in the page, never inside it ----- */
   private findTarget(p: SnowPileOptions): HTMLElement | null {
